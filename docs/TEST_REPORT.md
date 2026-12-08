@@ -69,8 +69,8 @@ were produced in this environment**, because:
   to that instance;
 - without a Linux execution host the Debian build cannot be run.
 
-This is a hard environment blocker, not a design decision. The exact next steps
-are in `BUILD_ISO.md`.
+This is a hard environment blocker, not a design decision. The exact commands
+for a Debian 12 host are in `BUILD_ON_DEBIAN.md`; the results are pending.
 
 ## 5. QEMU
 

@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # Build the KomarOS Live and Installer ISOs with Debian live-build.
 #
 # Requirements (Debian 12 build host, root, network):
@@ -48,11 +48,17 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ $EUID -eq 0 ]] || { echo "error: run as root (live-build needs chroot and loop mounts)" >&2; exit 1; }
+if head -n1 "$ROOT/packaging/live/common/hooks/live/0100-komaros.hook.chroot" | grep -q $'\r'; then
+  echo "error: CRLF line endings in packaging/; run scripts/debian/normalize-line-endings.sh" >&2
+  exit 1
+fi
 for tool in lb debootstrap mksquashfs xorriso; do
   command -v "$tool" >/dev/null 2>&1 || { echo "error: missing $tool" >&2; exit 1; }
 done
 DEB=$(ls -1 "$DEB_DIR"/komaros_*.deb 2>/dev/null | head -n1 || true)
 [[ -n "$DEB" ]] || { echo "error: no komaros_*.deb in $DEB_DIR; run packaging/debian/build-deb.sh first" >&2; exit 1; }
+DEB_INSTALLER=$(ls -1 "$DEB_DIR"/komaros-installer_*.deb 2>/dev/null | head -n1 || true)
+[[ -n "$DEB_INSTALLER" ]] || { echo "error: no komaros-installer_*.deb in $DEB_DIR" >&2; exit 1; }
 [[ -x "$ROOT/target/release/komarosd" ]] || { echo "error: target/release/komarosd missing" >&2; exit 1; }
 
 mkdir -p "$OUT" "$BUILD/logs"
@@ -69,19 +75,19 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
     bootappend="$bootappend komaros.test=1"
   fi
 
+  # Valid live-build (bookworm) values: --debian-installer none|live|..., and
+  # --bootloaders takes a space-separated list of syslinux,grub-pc,grub-efi.
   lb config \
     --mode debian \
     --distribution bookworm \
     --archive-areas "main contrib non-free non-free-firmware" \
-    --debian-installer false \
+    --debian-installer none \
     --bootappend-live "$bootappend" \
     --iso-application "KomarOS ${variant}" \
     --iso-publisher "KomarOS" \
     --iso-volume "KOMAROS_$(echo "$variant" | tr '[:lower:]' '[:upper:]')" \
     --memtest none \
-    --apt-recommends false \
-    --firmware-chroot true \
-    --bootloaders "grub-efi,syslinux" \
+    --bootloaders "syslinux grub-efi" \
     --initramfs live-boot \
     2>&1 | tee "$BUILD/logs/$variant-lb-config.log"
 
@@ -93,14 +99,17 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
 
   install -d config/includes.chroot/opt/komaros/packages
   install -m 0644 "$DEB" config/includes.chroot/opt/komaros/packages/
+  install -m 0644 "$DEB_INSTALLER" config/includes.chroot/opt/komaros/packages/
   install -d config/includes.chroot/usr/share/komaros
   install -m 0644 "$ROOT/packaging/etc/komaros.toml" config/includes.chroot/usr/share/komaros/komaros.toml.default
 
-  # Calamares settings and branding.
-  install -d config/includes.chroot/etc/calamares
-  cp -a "$ROOT/packaging/calamares/settings.conf" config/includes.chroot/etc/calamares/
-  cp -a "$ROOT/packaging/calamares/modules" config/includes.chroot/etc/calamares/
-  cp -a "$ROOT/packaging/calamares/branding" config/includes.chroot/etc/calamares/
+  # Calamares settings and branding. They are staged outside /etc/calamares and
+  # copied there by 0100-komaros.hook.chroot, which runs after the Debian
+  # package has been installed (so the Debian defaults cannot overwrite them).
+  install -d config/includes.chroot/opt/komaros/calamares
+  cp -a "$ROOT/packaging/calamares/settings.conf" config/includes.chroot/opt/komaros/calamares/
+  cp -a "$ROOT/packaging/calamares/modules" config/includes.chroot/opt/komaros/calamares/
+  cp -a "$ROOT/packaging/calamares/branding" config/includes.chroot/opt/komaros/calamares/
   install -d config/includes.chroot/usr/lib/komaros
   install -m 0755 "$ROOT/packaging/calamares/scripts/calamares-finalize.sh" \
     config/includes.chroot/usr/lib/komaros/calamares-finalize.sh

@@ -1,8 +1,3 @@
-xfce4
-xfce4-terminal
-thunar
-lightdm
-lightdm-gtk-greeter
-fonts-dejavu
-fonts-noto-core
-adwaita-icon-theme
+# KomarOS Installer variant: no extra packages.
+# The installer ISO boots the same desktop as the live ISO; Calamares is
+# started automatically by /etc/xdg/autostart/calamares-installer.desktop.

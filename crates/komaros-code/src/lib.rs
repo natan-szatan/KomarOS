@@ -1,4 +1,4 @@
-﻿//! KomarOS Code Intelligence: repository indexing, architecture maps, impact
+//! KomarOS Code Intelligence: repository indexing, architecture maps, impact
 //! analysis, safe edits, test execution and Git.
 //!
 //! Provenance is explicit everywhere: an import edge is `extracted` only when

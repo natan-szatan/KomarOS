@@ -1,4 +1,4 @@
-﻿//! KomarOS multi-agent layer: roles, skills, hooks, orchestration and memory.
+//! KomarOS multi-agent layer: roles, skills, hooks, orchestration and memory.
 //!
 //! The orchestrator treats every model reply as untrusted: plans are validated,
 //! unknown agents fall back to the roster, and nothing is executed by the model

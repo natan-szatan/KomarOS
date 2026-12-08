@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # KomarOS Linux installer entry point.
 #
 # Two clearly separate operations:

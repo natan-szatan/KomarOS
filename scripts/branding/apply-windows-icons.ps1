@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$BinDir = "E:\teps\target\release",
     [string]$Icon = "E:\teps\assets\branding\icons\app\komaros.ico",
     [string]$Rcedit = "E:\tools\rcedit.exe",

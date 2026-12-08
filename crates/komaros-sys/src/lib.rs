@@ -1,4 +1,4 @@
-﻿//! KomarOS system layer: hardware discovery, GPU/driver management, power,
+//! KomarOS system layer: hardware discovery, GPU/driver management, power,
 //! Tailscale, services, backups, updates and benchmarking.
 //!
 //! Everything here is measured from the host. When a probe is unavailable the

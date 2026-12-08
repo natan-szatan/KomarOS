@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "komaros-cli"
 version.workspace = true
 edition.workspace = true

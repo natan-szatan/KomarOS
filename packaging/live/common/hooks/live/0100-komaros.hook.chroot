@@ -1,24 +1,38 @@
 #!/bin/sh
-# Build-time hook: install KomarOS from the locally built .deb and configure the
-# live session. Runs inside the chroot as root.
+# Build-time hook: install KomarOS from the locally built .deb packages and
+# configure the live session. Runs inside the chroot as root.
 set -eu
 
 log() { printf '[komaros-live] %s\n' "$*"; }
 
-log "installing KomarOS package"
-if ls /opt/komaros/packages/komaros_*.deb >/dev/null 2>&1; then
-    dpkg -i /opt/komaros/packages/komaros_*.deb || apt-get -f install -y
-else
+export DEBIAN_FRONTEND=noninteractive
+
+log "installing KomarOS packages"
+if ! ls /opt/komaros/packages/komaros_*.deb >/dev/null 2>&1; then
     log "ERROR: komaros package missing from /opt/komaros/packages"
     exit 1
 fi
+# apt (not dpkg -i) so that the dependencies of komaros-installer are resolved
+# from the archive included in the image.
+apt-get install -y --no-install-recommends \
+    /opt/komaros/packages/komaros_*.deb \
+    /opt/komaros/packages/komaros-installer_*.deb 2>/dev/null || {
+    log "apt install failed, retrying with dpkg + fix"
+    dpkg -i /opt/komaros/packages/*.deb || true
+    apt-get -f install -y
+}
 
 log "creating live user"
+if ! getent group autologin >/dev/null 2>&1; then
+    addgroup --system autologin
+fi
 if ! id live >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -G sudo live
+    useradd -m -s /bin/bash -G sudo,autologin live
     echo 'live:live' | chpasswd
     echo 'live ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-komaros-live
     chmod 0440 /etc/sudoers.d/90-komaros-live
+else
+    usermod -aG sudo,autologin live
 fi
 
 install -d -o komaros -g komaros -m 0750 /var/lib/komaros /var/log/komaros
@@ -26,6 +40,8 @@ install -d -m 0755 /etc/komaros
 if [ ! -f /etc/komaros/komaros.toml ]; then
     install -m 0660 -o root -g komaros /usr/share/komaros/komaros.toml.default /etc/komaros/komaros.toml
 fi
+chown root:komaros /etc/komaros/komaros.toml 2>/dev/null || true
+chmod 0660 /etc/komaros/komaros.toml 2>/dev/null || true
 
 # Live sessions do not run the first-boot wizard; it belongs to installed systems.
 systemctl mask komaros-firstboot.service >/dev/null 2>&1 || true
@@ -33,6 +49,8 @@ systemctl enable komaros.service >/dev/null 2>&1 || true
 systemctl enable komaros-update.timer >/dev/null 2>&1 || true
 
 # Calamares configuration and branding (owned by the ISO, not by the deb).
+# The build script stages them under /opt/komaros/calamares because this hook
+# runs after the Debian calamares package, so our settings win.
 if [ -d /opt/komaros/calamares ]; then
     install -d -m 0755 /etc/calamares
     cp -a /opt/komaros/calamares/. /etc/calamares/
@@ -40,6 +58,20 @@ fi
 if [ -f /usr/lib/komaros/calamares-finalize.sh ]; then
     chmod 0755 /usr/lib/komaros/calamares-finalize.sh
 fi
+
+# The live install entry starts Calamares (it unpacks this ISO). The .deb
+# desktop entry starts the CLI planner and remains valid on a normal Debian.
+cat > /usr/share/applications/komaros-installer.desktop <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Install KomarOS
+Comment=Install KomarOS on this computer
+Exec=sudo -E calamares
+Icon=komaros-installer
+Terminal=false
+Categories=System;
+DESK
+chmod 0644 /usr/share/applications/komaros-installer.desktop
 
 # Autologin in the live session.
 install -d -m 0755 /etc/lightdm/lightdm.conf.d
@@ -49,8 +81,19 @@ autologin-user=live
 autologin-user-timeout=0
 user-session=xfce
 CONF
+systemctl enable lightdm.service >/dev/null 2>&1 || true
+systemctl set-default graphical.target >/dev/null 2>&1 || true
 
-# Serial console for automated verification; root shell only with komaros.test=1.
+# Boot splash: the theme ships in the komaros package, make it the default and
+# rebuild the initramfs so Plymouth is available before the root switch.
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme -R komaros >/dev/null 2>&1 || \
+        plymouth-set-default-theme komaros >/dev/null 2>&1 || true
+fi
+update-initramfs -u -k all >/dev/null 2>&1 || true
+
+# Serial console for automated verification; the root shell is only opened when
+# the kernel command line contains komaros.test=1 (see the systemd unit).
 systemctl enable komaros-test-serial.service >/dev/null 2>&1 || true
 
 # Remove live-session secrets/state that must not leak into an installed system.
@@ -59,7 +102,7 @@ rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
 rm -rf /var/lib/komaros/* 2>/dev/null || true
 install -d -o komaros -g komaros -m 0750 /var/lib/komaros
 
-# Desktop wallpaper for the live user.
+# Desktop icons for the live user.
 install -d -o live -g live -m 0755 /home/live/Desktop
 for entry in komaros-control-center komaros-installer komaros-terminal komaros-hardware; do
     if [ -f "/usr/share/applications/$entry.desktop" ]; then
@@ -68,5 +111,13 @@ for entry in komaros-control-center komaros-installer komaros-terminal komaros-h
         chmod 0755 "/home/live/Desktop/$entry.desktop"
     fi
 done
+
+# XFCE wallpaper for the live user (the skel copy covers newly created users).
+if [ -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml ]; then
+    install -d -o live -g live -m 0755 /home/live/.config/xfce4/xfconf/xfce-perchannel-xml
+    cp /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml \
+        /home/live/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
+    chown -R live:live /home/live/.config
+fi
 
 log "live configuration complete"

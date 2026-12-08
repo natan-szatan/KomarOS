@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "komaros-server"
 version.workspace = true
 edition.workspace = true

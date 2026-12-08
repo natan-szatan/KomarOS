@@ -169,7 +169,7 @@ settings and the embedded panel. See `docs/TESTING.md`.
 `docs/POWER_MANAGER.md` · `docs/BACKUP.md` · `docs/TESTING.md` ·
 `docs/TROUBLESHOOTING.md` · `docs/CONTRIBUTING.md` · `docs/LICENSES.md` ·
 `docs/USB_GUIDE.md` · `docs/DESKTOP_GUIDE.md` · `docs/SERVER_GUIDE.md` ·
-`docs/INSTALLER_GUIDE.md` · `docs/INSTALLATION.md` · `docs/LIVE_SYSTEM.md` ·
+`docs/INSTALLER_GUIDE.md` · `docs/INSTALLATION.md` · `docs/BUILD_ON_DEBIAN.md` · `docs/LIVE_SYSTEM.md` ·
 `docs/BUILD_ISO.md` · `docs/LINUX_INSTALLER.md` · `docs/PARTITIONING.md` ·
 `docs/BOOT_PROCESS.md` · `docs/DRIVERS.md` · `docs/FIRST_BOOT.md` ·
 `docs/RECOVERY.md` · `docs/SECURITY_INSTALLER.md` · `docs/TEST_REPORT.md` ·

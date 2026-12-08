@@ -1,4 +1,4 @@
-﻿# KomarOS GRUB theme
+# KomarOS GRUB theme
 # The pf2 fonts are generated during the ISO build from DejaVu Sans.
 
 desktop-image: "background.png"

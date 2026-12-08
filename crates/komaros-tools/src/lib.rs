@@ -1,4 +1,4 @@
-﻿//! KomarOS tool layer: catalog, permissioned execution, Kali groups, plugins,
+//! KomarOS tool layer: catalog, permissioned execution, Kali groups, plugins,
 //! document extraction, web search and OCR.
 
 pub mod catalog;

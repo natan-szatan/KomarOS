@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # Build the KomarOS Linux packages from release binaries.
 #
 # Runs on Debian/Ubuntu. Produces:
@@ -42,6 +42,10 @@ done
 for tool in dpkg-deb install sed file; do
   command -v "$tool" >/dev/null 2>&1 || { echo "missing $tool (run on Debian)" >&2; exit 1; }
 done
+if head -n1 "$ROOT/packaging/calamares/scripts/calamares-finalize.sh" | grep -q $'\r'; then
+  echo "error: CRLF line endings in packaging/; run scripts/debian/normalize-line-endings.sh" >&2
+  exit 1
+fi
 for binary in komarosd komaros komaros-installer; do
   [[ -x "$BIN_DIR/$binary" ]] || { echo "missing $BIN_DIR/$binary; build the Linux release first" >&2; exit 1; }
 done
@@ -69,6 +73,7 @@ stage_common() {
   install -m 0644 "$ROOT/packaging/etc/komaros.toml" "$root/usr/share/komaros/komaros.toml.default"
   install -m 0755 "$ROOT/packaging/calamares/scripts/calamares-finalize.sh" "$root/usr/lib/komaros/calamares-finalize.sh"
   install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-open-panel" "$root/usr/bin/komaros-open-panel"
+  install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-control-center" "$root/usr/bin/komaros-control-center"
   cp -a "$ROOT/packaging/desktop/usr/share/applications/." "$root/usr/share/applications/" 2>/dev/null || {
     install -d "$root/usr/share/applications"
     cp -a "$ROOT/packaging/desktop/usr/share/applications/." "$root/usr/share/applications/"
@@ -85,6 +90,10 @@ stage_common() {
   install -m 0644 "$ROOT/packaging/plymouth/komaros/"* "$root/usr/share/plymouth/themes/komaros/"
   install -m 0644 "$ROOT/packaging/grub/theme.txt" "$root/usr/share/grub/themes/komaros/theme.txt"
   install -m 0644 "$ROOT/packaging/grub/background.png" "$root/usr/share/grub/themes/komaros/background.png"
+  # Calamares finalisation copies this directory into the installed /boot/grub.
+  install -d "$root/usr/share/komaros/grub-theme"
+  install -m 0644 "$ROOT/packaging/grub/theme.txt" "$root/usr/share/komaros/grub-theme/theme.txt"
+  install -m 0644 "$ROOT/packaging/grub/background.png" "$root/usr/share/komaros/grub-theme/background.png"
   for size in 16 32 48 64 128 256 512; do
     install -d "$root/usr/share/icons/hicolor/${size}x${size}/apps"
     install -m 0644 "$ROOT/assets/branding/icons/app/${size}.png" \
@@ -99,6 +108,19 @@ stage_common() {
   done
   install -d "$root/usr/share/icons/hicolor/scalable/apps"
   install -m 0644 "$ROOT/assets/branding/icons/app/komaros.svg" "$root/usr/share/icons/hicolor/scalable/apps/komaros.svg"
+  # Desktop entries reference names such as komaros-installer / komaros-ai;
+  # provide those names instead of letting the desktop fall back to a generic
+  # icon.
+  install -d "$root/usr/share/icons/hicolor/256x256/apps"
+  for alias in komaros-installer komaros-hardware komaros-control-center komaros-ai; do
+    case "$alias" in
+      komaros-ai) module=ai-models ;;
+      *) module=${alias#komaros-} ;;
+    esac
+    src="$ROOT/assets/branding/icons/modules/$module/icon.svg"
+    [[ -f "$src" ]] && install -m 0644 "$src" "$root/usr/share/icons/hicolor/scalable/apps/$alias.svg"
+    install -m 0644 "$ROOT/assets/branding/icons/app/256.png" "$root/usr/share/icons/hicolor/256x256/apps/$alias.png"
+  done
 
   # Desktop session configuration (wallpaper, greeter).
   install -d "$root/etc/lightdm/lightdm-gtk-greeter.conf.d" \

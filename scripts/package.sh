@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env bash
+#!/usr/bin/env bash
 # Build release binaries and a distributable tarball with checksums.
 set -euo pipefail
 

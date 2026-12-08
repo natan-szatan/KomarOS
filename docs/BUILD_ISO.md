@@ -1,5 +1,9 @@
 # Building the ISOs
 
+The step-by-step procedure for a Debian 12 host — dependency install, QEMU boot
+tests, the Calamares installation test and the list of files to send back — is
+in `BUILD_ON_DEBIAN.md`. This document explains the pipeline itself.
+
 The ISO pipeline is Debian live-build based and must run on a Debian 12 host
 (root, network). It was **not executed on Windows**; the QEMU VM prepared for it
 is documented in `TEST_REPORT.md`.
