@@ -23,6 +23,12 @@ apt-get install -y --no-install-recommends \
 }
 
 log "creating live user"
+printf 'komaros\n' > /etc/hostname
+if grep -q '^127\.0\.1\.1' /etc/hosts 2>/dev/null; then
+    sed -i 's/^127\.0\.1\.1.*/127.0.1.1\tkomaros/' /etc/hosts
+else
+    printf '127.0.1.1\tkomaros\n' >> /etc/hosts
+fi
 if ! getent group autologin >/dev/null 2>&1; then
     addgroup --system autologin
 fi
