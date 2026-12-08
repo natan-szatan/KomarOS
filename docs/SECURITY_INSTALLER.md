@@ -47,7 +47,8 @@ over (`/var/lib/komaros` is excluded from unpackfs).
 ## Live media
 
 - No disk is written unless the user starts the installer and confirms.
-- The live user has passwordless sudo (needed for Calamares and diagnostics);
+- The live account `KomarOS`/`KomarOS` has passwordless sudo (needed for
+  Calamares and diagnostics) and exists only on live media;
   this is a live medium with physical access, not a hardened multi-user system.
 - The test ISO can enable a root serial console with `komaros.test=1`. Release
   ISOs do not include that parameter in the default entry. Anyone with physical

@@ -30,11 +30,14 @@ chown -R komaros:komaros /var/lib/komaros /var/log/komaros 2>/dev/null || true
 
 log "removing live-session identity"
 # The live account has a known password and passwordless sudo. It must not
-# survive into an installed system.
-if id live >/dev/null 2>&1; then
-    userdel -r live 2>/dev/null || userdel live 2>/dev/null || true
-fi
-rm -rf /home/live
+# survive into an installed system (older images used "live", current ones use
+# "KomarOS").
+for account in live KomarOS; do
+    if id "$account" >/dev/null 2>&1; then
+        userdel -r "$account" 2>/dev/null || userdel "$account" 2>/dev/null || true
+    fi
+    rm -rf "/home/$account"
+done
 rm -f /etc/sudoers.d/90-komaros-live
 rm -f /etc/lightdm/lightdm.conf.d/50-komaros-live.conf
 rm -f /etc/xdg/autostart/calamares-installer.desktop

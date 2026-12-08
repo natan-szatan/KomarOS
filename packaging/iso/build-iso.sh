@@ -112,6 +112,13 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
     cp -a "$ROOT/packaging/live/$variant/." config/
   fi
 
+  # Older live-build releases (for example the one on Ubuntu runners) write the
+  # retired "bookworm/updates" security suite, which no longer has a Release
+  # file. Point it at the current name.
+  if [[ -d config/archives ]]; then
+    sed -i 's#bookworm/updates#bookworm-security#g' config/archives/*.list.chroot 2>/dev/null || true
+  fi
+
   install -d config/includes.chroot/opt/komaros/packages
   install -m 0644 "$DEB" config/includes.chroot/opt/komaros/packages/
   install -m 0644 "$DEB_INSTALLER" config/includes.chroot/opt/komaros/packages/
