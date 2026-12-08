@@ -151,4 +151,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/release/* \
             --title "KomarOS $GITHUB_REF_NAME" \
             --notes-file CHANGELOG.md \
+            --draft \
             --verify-tag
