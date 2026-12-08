@@ -53,8 +53,7 @@ gdisk
 dosfstools
 e2fsprogs
 grub2-common
-grub-pc
-grub-efi-amd64
+grub-pc-bin
 grub-efi-amd64-bin
 os-prober
 efibootmgr

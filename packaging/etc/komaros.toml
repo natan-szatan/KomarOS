@@ -76,10 +76,19 @@ auto_install = false
 serve_port = 8080
 
 [updates]
+# "github" reads GitHub Releases (signed update-manifest.json required) or
+# "feed" reads a plain JSON feed URL/path.
+source = "feed"
+repo = ""
+feed = ""
 channel = "stable"
 auto_check = true
+auto_install = false
 check_interval_hours = 24
 keep_backups = 3
+# Base64 Ed25519 public key that signs update-manifest.json. Empty means signed
+# GitHub updates are refused (there is no "ignore signature" switch).
+public_key = ""
 
 [[ai.backends]]
 id = "ollama"

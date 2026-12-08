@@ -1,10 +1,11 @@
-use std::collections::HashMap;
+﻿use std::collections::HashMap;
 
 use komaros_core::config::Config;
 use komaros_core::paths::AppPaths;
 use serde_json::Value;
 
 mod firstboot;
+mod update_cmd;
 
 struct Opts {
     raw: Vec<String>,
@@ -202,7 +203,7 @@ fn fail(label: &str, detail: impl AsRef<str>) {
 }
 
 async fn doctor(paths: &AppPaths) -> Result<(), String> {
-    info(format!("KomarOS {} · doctor", komaros_core::VERSION));
+    info(format!("KomarOS {} Â· doctor", komaros_core::VERSION));
     info(format!("data directory: {}", paths.home.display()));
     match Config::load_or_default(&paths.config_file) {
         Ok(_) => ok("configuration", paths.config_file.display().to_string()),
@@ -249,7 +250,7 @@ async fn doctor(paths: &AppPaths) -> Result<(), String> {
     ok(
         "cpu",
         format!(
-            "{} cores · {:.0}% · {}",
+            "{} cores Â· {:.0}% Â· {}",
             snapshot.cpu.logical_cores,
             snapshot.cpu.usage_percent,
             if snapshot.cpu.simd.is_empty() {
@@ -273,13 +274,13 @@ async fn doctor(paths: &AppPaths) -> Result<(), String> {
         ok(
             "gpu",
             format!(
-                "{} · {} MB VRAM · {:?}{}",
+                "{} Â· {} MB VRAM Â· {:?}{}",
                 gpu.name,
                 gpu.vram_total_mb,
                 gpu.compute_backends,
                 gpu.problem
                     .as_ref()
-                    .map(|p| format!(" · {p}"))
+                    .map(|p| format!(" Â· {p}"))
                     .unwrap_or_default()
             ),
         );
@@ -289,7 +290,7 @@ async fn doctor(paths: &AppPaths) -> Result<(), String> {
         ok(
             "battery",
             format!(
-                "{:.0}% · {}",
+                "{:.0}% Â· {}",
                 battery.percent,
                 if battery.charging {
                     "charging"
@@ -306,7 +307,7 @@ async fn doctor(paths: &AppPaths) -> Result<(), String> {
         ok(
             "tailscale",
             format!(
-                "{} · {}",
+                "{} Â· {}",
                 ts.hostname.unwrap_or_default(),
                 ts.ipv4.unwrap_or_default()
             ),
@@ -430,7 +431,7 @@ async fn models(client: &Client, opts: &Opts) -> Result<(), String> {
                 .post("/api/models/pull", serde_json::json!({"model": name}))
                 .await?;
             let job = data["job"].as_str().unwrap_or_default().to_string();
-            info(format!("pull job {job}; waiting…"));
+            info(format!("pull job {job}; waitingâ€¦"));
             wait_job(client, &job).await
         }
         Some("verify") => {
@@ -594,7 +595,7 @@ async fn tools(client: &Client, opts: &Opts) -> Result<(), String> {
                 .positionals
                 .get(2)
                 .cloned()
-                .ok_or("usage: komaros tools run <tool> [args…] [--confirm]")?;
+                .ok_or("usage: komaros tools run <tool> [argsâ€¦] [--confirm]")?;
             let args: Vec<String> = opts.positionals.iter().skip(3).cloned().collect();
             let data = client
                 .post(
@@ -679,11 +680,14 @@ async fn run(paths: AppPaths) -> Result<(), String> {
         }
         "motd" => firstboot::motd(&paths),
         "update" => {
-            if opts.positionals.get(1).map(String::as_str) == Some("check") || opts.switch("check")
-            {
-                firstboot::update_check(&paths)
+            if opts.switch("rollback") {
+                update_cmd::rollback(&paths)
+            } else if opts.switch("apply") {
+                update_cmd::apply(&paths)
+            } else if opts.switch("download") {
+                update_cmd::download(&paths)
             } else {
-                Err("usage: komaros update --check".into())
+                update_cmd::check(&paths)
             }
         }
         "config" => {
@@ -713,27 +717,27 @@ async fn run(paths: AppPaths) -> Result<(), String> {
                 return Ok(());
             }
             info(format!(
-                "{} {} · {} · uptime {}s",
+                "{} {} Â· {} Â· uptime {}s",
                 data["product"].as_str().unwrap_or("KomarOS"),
                 data["version"].as_str().unwrap_or("?"),
                 data["edition"].as_str().unwrap_or("?"),
                 data["uptime_secs"].as_u64().unwrap_or(0)
             ));
             info(format!(
-                "model: {} · backend: {} · compute: {}",
+                "model: {} Â· backend: {} Â· compute: {}",
                 data["model"]["active"].as_str().unwrap_or("-"),
                 data["model"]["backend"].as_str().unwrap_or("-"),
                 data["model"]["compute_mode"].as_str().unwrap_or("-")
             ));
             info(format!(
-                "jobs: {} running, {} queued · tools: {}/{} installed",
+                "jobs: {} running, {} queued Â· tools: {}/{} installed",
                 data["jobs"]["running"].as_u64().unwrap_or(0),
                 data["jobs"]["queued"].as_u64().unwrap_or(0),
                 data["tools"]["installed"].as_u64().unwrap_or(0),
                 data["tools"]["total"].as_u64().unwrap_or(0)
             ));
             info(format!(
-                "power: {} · battery: {}%",
+                "power: {} Â· battery: {}%",
                 data["power"]["profile"].as_str().unwrap_or("-"),
                 data["power"]["battery"]["percent"].as_f64().unwrap_or(-1.0)
             ));
@@ -817,7 +821,7 @@ async fn run(paths: AppPaths) -> Result<(), String> {
                 komaros_code::map::write(&root_path, &map).map_err(|e| e.to_string())?;
             let issues = komaros_code::map::validate(&map);
             info(format!(
-                "{} nodes · {} edges · {} files · {} symbols",
+                "{} nodes Â· {} edges Â· {} files Â· {} symbols",
                 map.nodes.len(),
                 map.edges.len(),
                 index.stats.files,
@@ -901,7 +905,7 @@ async fn run(paths: AppPaths) -> Result<(), String> {
                 .await?;
             for result in data["results"].as_array().cloned().unwrap_or_default() {
                 info(format!(
-                    "{} — {}\n  {}",
+                    "{} â€” {}\n  {}",
                     result["title"].as_str().unwrap_or(""),
                     result["url"].as_str().unwrap_or(""),
                     result["snippet"].as_str().unwrap_or("")
@@ -1000,13 +1004,13 @@ async fn run(paths: AppPaths) -> Result<(), String> {
         "power" => {
             let data = Client::new(&paths).get("/v1/system/power").await?;
             info(format!(
-                "profile: {} · battery: {:.0}% · charging: {}",
+                "profile: {} Â· battery: {:.0}% Â· charging: {}",
                 data["profile"].as_str().unwrap_or("-"),
                 data["battery"]["percent"].as_f64().unwrap_or(-1.0),
                 data["battery"]["charging"].as_bool().unwrap_or(false)
             ));
             info(format!(
-                "thresholds: normal {} · saver {} · conserve {} · critical {}",
+                "thresholds: normal {} Â· saver {} Â· conserve {} Â· critical {}",
                 data["thresholds"]["normal"],
                 data["thresholds"]["saver"],
                 data["thresholds"]["conserve"],
@@ -1021,7 +1025,7 @@ async fn run(paths: AppPaths) -> Result<(), String> {
             } else {
                 let snap = &data["snapshot"];
                 info(format!(
-                    "{} · {} · {} cores · {} MB RAM",
+                    "{} Â· {} Â· {} cores Â· {} MB RAM",
                     snap["hostname"].as_str().unwrap_or("-"),
                     snap["os"].as_str().unwrap_or("-"),
                     snap["cpu"]["logical_cores"].as_u64().unwrap_or(0),
@@ -1029,14 +1033,14 @@ async fn run(paths: AppPaths) -> Result<(), String> {
                 ));
                 for gpu in snap["gpus"].as_array().cloned().unwrap_or_default() {
                     info(format!(
-                        "gpu: {} · {} MB VRAM · {:?}",
+                        "gpu: {} Â· {} MB VRAM Â· {:?}",
                         gpu["name"].as_str().unwrap_or("?"),
                         gpu["vram_total_mb"].as_u64().unwrap_or(0),
                         gpu["compute_backends"]
                     ));
                 }
                 info(format!(
-                    "plan: {:?} · {}",
+                    "plan: {:?} Â· {}",
                     data["plan"]["effective_mode"],
                     data["plan"]["reason"].as_str().unwrap_or("")
                 ));
@@ -1050,7 +1054,7 @@ async fn run(paths: AppPaths) -> Result<(), String> {
 fn print_help() {
     print!(
         "\
-KomarOS {} — local AI system
+KomarOS {} â€” local AI system
 
 USAGE
   komaros <command> [options]
@@ -1116,3 +1120,4 @@ mod tests {
         assert_eq!(urlencode("safe-name_1.2~3"), "safe-name_1.2~3");
     }
 }
+

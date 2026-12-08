@@ -1,0 +1,155 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  packages:
+    name: debian packages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libssl-dev \
+            dpkg-dev fakeroot file curl
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build binaries
+        run: cargo build --release --workspace --locked
+      - name: Build .deb packages
+        run: packaging/debian/build-deb.sh --no-appimage
+      - name: Checksums
+        run: ( cd dist/linux && sha256sum ./*.deb > SHA256SUMS && cat SHA256SUMS )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debian-packages
+          path: |
+            dist/linux/*.deb
+            dist/linux/SHA256SUMS
+            dist/linux/manifest.json
+
+  appimage:
+    name: appimage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libssl-dev curl file zsync
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build binaries
+        run: cargo build --release --workspace --locked
+      - name: Fetch appimagetool and runtime
+        run: |
+          mkdir -p tools
+          curl -fsSL -o tools/appimagetool-x86_64.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          curl -fsSL -o tools/appimage-runtime \
+            https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+          chmod +x tools/appimagetool-x86_64.AppImage
+      - name: Build AppImage
+        run: packaging/debian/build-deb.sh 2>&1 | tee build-appimage.log
+      - name: Verify AppImage exists
+        run: |
+          test -f dist/linux/komaros-installer-x86_64.AppImage
+          ( cd dist/linux && sha256sum ./*.AppImage >> SHA256SUMS )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: appimage
+          path: |
+            dist/linux/*.AppImage
+            dist/linux/SHA256SUMS
+
+  iso:
+    name: live and installer iso
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build debootstrap squashfs-tools xorriso \
+            grub-pc-bin grub-efi-amd64-bin grub2-common mtools dosfstools rsync \
+            build-essential pkg-config libssl-dev dpkg-dev fakeroot file
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build binaries and packages
+        run: |
+          cargo build --release --workspace --locked
+          packaging/debian/build-deb.sh --no-appimage
+      - name: Build ISOs
+        run: sudo packaging/iso/build-iso.sh
+      - name: Validate
+        run: |
+          scripts/iso/validate-iso.sh dist/iso/KomarOS-Live-x86_64.iso
+          scripts/iso/validate-iso.sh dist/iso/KomarOS-Installer-x86_64.iso
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isos
+          path: |
+            dist/iso/*.iso
+            dist/iso/SHA256SUMS
+            dist/iso/manifest.json
+
+  publish:
+    name: github release
+    needs: [packages, appimage, iso]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Assemble release directory
+        run: |
+          mkdir -p dist/release
+          find dist -maxdepth 2 -type f \( -name '*.deb' -o -name '*.AppImage' -o -name '*.iso' \) \
+            -exec cp {} dist/release/ \;
+          ls -lh dist/release
+      - name: Sign update manifest
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -e
+          if [ -z "${UPDATE_SIGNING_KEY}" ]; then
+            echo "UPDATE_SIGNING_KEY is not configured" >&2
+            exit 1
+          fi
+          python3 -m pip install --quiet cryptography
+          umask 077
+          printf '%s' "$UPDATE_SIGNING_KEY" > "$RUNNER_TEMP/update-key.pem"
+          VERSION="${GITHUB_REF_NAME#v}"
+          DEB=$(ls dist/release/komaros_${VERSION}_amd64.deb)
+          APPIMAGE=$(ls dist/release/komaros-installer-x86_64.AppImage || true)
+          python3 scripts/release/update-sign.py manifest \
+            --version "$VERSION" --channel stable --deb "$DEB" \
+            ${APPIMAGE:+--appimage "$APPIMAGE"} \
+            --key "$RUNNER_TEMP/update-key.pem" \
+            --out dist/release --notes-file CHANGELOG.md \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          rm -f "$RUNNER_TEMP/update-key.pem"
+          cp dist/release/SHA256SUMS dist/release/SHA256SUMS
+          ( cd dist/release && sha256sum ./*.deb ./*.AppImage ./*.iso >> SHA256SUMS 2>/dev/null || true )
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release create "$GITHUB_REF_NAME" dist/release/* \
+            --title "KomarOS $GITHUB_REF_NAME" \
+            --notes-file CHANGELOG.md \
+            --verify-tag

@@ -172,10 +172,19 @@ pub struct TailscaleConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UpdateConfig {
+    /// "feed" (JSON URL/path) or "github" (GitHub Releases API).
+    pub source: String,
+    /// "owner/repository" for source = "github".
+    pub repo: String,
+    /// Explicit JSON feed for source = "feed".
+    pub feed: String,
     pub channel: String,
     pub auto_check: bool,
+    pub auto_install: bool,
     pub check_interval_hours: u64,
     pub keep_backups: u32,
+    /// Base64 Ed25519 public key that signs update-manifest.json.
+    pub public_key: String,
 }
 
 impl Default for Config {
@@ -487,10 +496,15 @@ impl Default for TailscaleConfig {
 impl Default for UpdateConfig {
     fn default() -> Self {
         Self {
+            source: "feed".into(),
+            repo: String::new(),
+            feed: String::new(),
             channel: "stable".into(),
             auto_check: true,
+            auto_install: false,
             check_interval_hours: 24,
             keep_backups: 3,
+            public_key: String::new(),
         }
     }
 }

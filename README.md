@@ -1,194 +1,220 @@
+<p align="center">
+  <img src="assets/branding/logo/komaros-horizontal.png" alt="KomarOS" width="420">
+</p>
+
+<p align="center"><strong>LOCAL AI • OFFLINE FIRST</strong></p>
+
 # KomarOS
 
-Local-first AI system: one Rust core with a web panel, OpenAI-compatible API,
-multi-agent orchestration, code intelligence, permissioned system/Kali tooling,
-hardware and power management, and packaging for USB, desktop, server and a
-standalone installer.
+Local AI operating system. An offline-first AI platform with agents, tools,
+system management and secure automation. KomarOS runs as a self-hosted daemon
+with a web panel and a command line, and ships as a Debian-based Live ISO, a
+graphical installer and a plain Debian package.
 
-KomarOS runs without any cloud account. Local models are served by Ollama,
-llama.cpp, vLLM, LocalAI, KoboldCpp or Pithos CORE (the x86-64 assembly LFM3
-engine); the mock backend makes the whole stack testable on any machine.
+The system does not send prompts, files or telemetry to a cloud service. Models
+run on your hardware; the panel binds to `127.0.0.1` by default.
+
+## Features
+
+- **Local AI runtime** — Ollama, llama.cpp and an OpenAI-compatible API surface.
+  A deterministic mock backend keeps the panel usable before a model is
+  installed.
+- **Agents** — planning, task execution, cancellation, per-agent scopes and an
+  audit trail. An agent cannot claim success without evidence from a workspace.
+- **Code intelligence** — repository map, search and controlled edits.
+- **Permissioned tools** — every tool declares `READ_ONLY`, `USER` or `ROOT`;
+  `ROOT` operations require an explicit confirmation token and are audited.
+- **System management** — hardware, GPU, disks, network, power, backup and
+  restore, all measured rather than assumed.
+- **Web panel** — login, dashboard with live hardware data, models, agents,
+  sessions, code, tools, network, security and settings.
+- **Linux distribution** — Live ISO, Calamares installer, Plymouth and GRUB
+  branding, first-boot setup and systemd services.
+- **Signed updates** — GitHub Releases with an Ed25519-signed manifest, verified
+  checksums, health check and rollback.
+
+## Architecture
 
 ```
-        ┌──────────────────────────────────────────────────────────────┐
-        │  web panel (vanilla JS, embedded)  ·  /api  ·  /v1 (OpenAI)  │
-        └───────────────┬──────────────────────────────┬───────────────┘
-                        │                              │
-            ┌───────────▼───────────┐      ┌───────────▼───────────┐
-            │  agents / orchestrator│      │  tools + permissions  │
-            │  skills (ECC) · memory│      │  Kali catalog · audit │
-            └───────┬───────────────┘      └───────────┬───────────┘
-                    │                                  │
-   ┌────────────────▼─────────┐          ┌─────────────▼────────────┐
-   │  AI engine               │          │  code intelligence       │
-   │  backends · model mgr    │          │  index · repomap · edit  │
-   │  scheduler · embeddings  │          │  impact · tests · git    │
-   └────────────┬─────────────┘          └─────────────┬────────────┘
-                │                                      │
-   ┌────────────▼──────────────────────────────────────▼────────────┐
-   │  core: config · paths · secrets · auth · events · audit        │
-   │  store: SQLite (WAL, FTS5) · system: hw · GPU · power · backup │
-   └────────────────────────────────────────────────────────────────┘
+komarosd (Rust, systemd service)
+├── komaros-core      config, paths, errors, version, auth primitives
+├── komaros-store     SQLite, migrations, FTS5, secrets at rest
+├── komaros-ai        model manager, backends, OpenAI-compatible API
+├── komaros-agents    planner, executor, scopes, cancellation
+├── komaros-code      repository map, search, edits
+├── komaros-tools     tool catalogue, permissions, audit, sandbox
+├── komaros-sys       hardware, GPU, disks, services, backup, updates
+├── komaros-server    HTTP API, auth, embedded panel
+├── komaros-cli       `komaros` command line, first boot, MOTD, updates
+└── komaros-installer disk planning and full-system installation
 ```
 
-## Status (honest)
-
-Verified in this repository, on Windows 11, with `cargo test --workspace`
-(216 tests) and a running daemon exercised through the panel and the CLI:
-
-| Area | State |
+| Path | Content |
 | --- | --- |
-| Core, config, encrypted secrets, audit | working |
-| SQLite storage, FTS5 search, memory (keyword + hash-vector) | working |
-| AI backends: mock, Ollama, OpenAI-compatible (llama.cpp, vLLM, LocalAI, KoboldCpp) | working |
-| Pithos CORE adapter (supervised `lfm3-next --server`, preflight, CPU checks) | implemented, **not run** (no AVX2 build/model in this environment) |
-| Streaming chat (SSE), tool loop with built-in read-only tools | working |
-| Multi-agent orchestration, skills/ECC import, hooks, review/verify gates | working (mock brain in tests) |
-| Code index, four-lane architecture map, impact analysis, safe edits, tests, git | working on the KomarOS repo and fixtures |
-| Tool manager, 37-tool catalog, Kali profiles, audit, permission levels | working (execution depends on installed binaries) |
-| Plugins (process, script, HTTP, MCP-over-stdio) | working, disabled until enabled |
-| Hardware / GPU detection, compute planner, driver plans | working (real GTX 1060 detected; driver execution is Linux-only) |
-| Power profiles, hysteresis, battery integration | working (no battery on the test desktop) |
-| Tailscale detection/status/plan | working (Tailscale not installed here) |
-| Backup/restore (zip + manifest + checksums) | working |
-| Web panel: 23 sections, login, SSE chat, WebSocket, live dashboard | working, verified in Chromium |
-| CLI (`komaros`) | working |
-| Installer plans, validation, dry-run, token confirmation | working; real disk writes require a Linux live environment |
-| ISO/USB/desktop build scripts | provided; require a Debian build host and were **not** executed here |
-| Visual identity (logo, icons, wallpapers, panel, Calamares, Plymouth, GRUB) | generated, validated and integrated; OS boot appearance not verified |
-| Linux packages (.deb) and ISOs | pipeline prepared; **not built** in this Windows environment (no Debian host) |
+| `/usr/bin/komarosd`, `/usr/bin/komaros` | daemon and CLI |
+| `/etc/komaros/komaros.toml` | configuration (group-writable by `komaros`) |
+| `/var/lib/komaros` | database, secrets, models, skills, backups |
+| `/var/log/komaros` | daemon and audit logs |
+| `/usr/share/komaros` | assets, GRUB theme, default configuration |
 
-Nothing in this repository pretends to be tested where it was not. See
-`docs/AUDIT.md` for the upstream audit and `docs/TROUBLESHOOTING.md` for
-environment-specific limits.
+## Hardware requirements
 
-## Quick start
+| | Minimum | Recommended |
+| --- | --- | --- |
+| CPU | x86_64, 4 cores | 8 cores with AVX2 |
+| RAM | 8 GB | 16 GB or more |
+| Disk | 20 GB | 60 GB (models grow) |
+| GPU | optional | NVIDIA (Pascal or newer) or AMD with ROCm |
 
-```bash
-cargo build --release
-./target/release/komaros init          # creates the data directory + config
-./target/release/komaros serve         # panel on http://127.0.0.1:8080
-```
+CPU-only operation is supported. The scheduler reports which backend it selected
+and why.
 
-The first start creates the `admin` account and writes the generated password to
-`bootstrap-credentials.txt` inside the data directory (or use
-`KOMAROS_ADMIN_PASSWORD` before the first start). Delete that file after login.
+## Supported systems
 
-With no model installed the daemon registers a deterministic mock backend so the
-panel and API work immediately. To use a real model:
+- Debian 12 (bookworm) and derivatives — packages, Live ISO, installer.
+- Windows 10/11 x86_64 — development and application use.
+- macOS — application build, hardware detection is limited to `system_profiler`.
+
+Secure Boot is not supported: the shipped kernel and modules are unsigned.
+
+## Installation
+
+### Debian package (existing system)
 
 ```bash
-komaros models pull llama3.1:8b          # Ollama must be running
-komaros models import /path/model.gguf   # local GGUF, metadata is read, not modified
-komaros models activate llama3.1:8b --backend ollama
+sudo apt-get install ./komaros_0.1.0_amd64.deb
+sudo systemctl status komaros
+komaros doctor
 ```
 
-### Pithos CORE
+The package creates the `komaros` service user, installs the default
+configuration only if none exists, enables the services and starts the daemon
+outside chroot installs. On first start it writes
+`/var/lib/komaros/bootstrap-credentials.txt`.
 
-Build Pithos from https://github.com/benmaster82/Pith_OS (`make lfm3`), keep
-`tokenizer.bin` next to `lfm3-next`, then in `komaros.toml`:
+### ISO
+
+- `KomarOS-Live-x86_64.iso` — runs from USB/RAM, does not write disks.
+- `KomarOS-Installer-x86_64.iso` — boots into Calamares and installs a complete
+  system.
+
+Write the image to a USB stick with `dd` or a similar tool and disable Secure
+Boot in the firmware. The live session never partitions a disk by itself.
+
+## Running
+
+```bash
+komaros doctor                 # measured environment report
+komaros firstboot --yes        # non-interactive setup on a headless system
+komaros update --check
+```
+
+Open `http://127.0.0.1:8080/` and sign in with the bootstrap account.
+
+## AI configuration
+
+`/etc/komaros/komaros.toml`:
 
 ```toml
+[ai]
+default_backend = "ollama"
+default_model = ""
+context_size = 8192
+
 [[ai.backends]]
-id = "pithos"
-kind = "pithos"
-enabled = true
-endpoint = "http://127.0.0.1:8081"
-binary = "/opt/pithos/lfm3-next"
-model_path = "/var/lib/komaros/models/LFM3-1.7B-Q4_K_M.gguf"
+id = "ollama"
+kind = "ollama"
+endpoint = "http://127.0.0.1:11434"
 ```
 
-KomarOS starts the process on demand, waits for its `/v1/models`, forwards chat
-requests, and stops it on unload or at CRITICAL power. The Pithos engine is not
-modified and not vendored.
+Models are never downloaded by the installer or the first-boot wizard. Import a
+GGUF file or connect an existing server in **Models**.
 
-## API in one minute
+## Model backends
+
+| Backend | Compute | Notes |
+| --- | --- | --- |
+| Ollama | CPU, CUDA, ROCm | recommended default |
+| llama.cpp server | CPU, CUDA, ROCm | OpenAI-compatible endpoint |
+| Pithos CORE | CPU | requires AVX2, FMA, F16C |
+| Mock | CPU | deterministic, for UI and tests only |
+
+The panel shows the detected GPU, driver state and the supported compute
+backends. It does not claim CUDA availability when `nvidia-smi` is missing.
+
+## Updates
+
+Updates come from GitHub Releases and are signed:
 
 ```bash
-curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/v1/models
-curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"model":"llama3.1:8b","messages":[{"role":"user","content":"hello"}]}' \
-  http://127.0.0.1:8080/v1/chat/completions
+komaros update --check
+komaros update --download
+sudo komaros update --apply
+sudo komaros update --rollback
 ```
 
-`stream: true` returns Server-Sent Events; `komaros_tools: true` enables the
-built-in read-only tool loop. OpenAPI: `GET /openapi.json`.
+The manifest must carry a valid Ed25519 signature; unsigned releases are refused.
+`--apply` backs up the current binaries, installs the package, restarts the
+service and rolls back automatically if `/healthz` does not answer. OS packages,
+the kernel and GRUB are **not** updated by this mechanism — use `apt`.
 
-## Repository layout
+See `docs/UPDATES.md` and `docs/GITHUB_RELEASES.md`.
 
-```
-crates/
-  komaros-core      config, paths, permissions, secrets, auth, events, audit
-  komaros-store     SQLite migrations and repositories (FTS5 memory/messages)
-  komaros-ai        backend trait + Ollama/OpenAI/Pithos/mock, GGUF reader,
-                    model manager, compute scheduler
-  komaros-agents    roles, skills/ECC, hooks, memory facade, orchestrator
-  komaros-code      indexer, architecture map + viewer, impact, edits, tests, git
-  komaros-tools     catalog, execution/permissions, plugins, documents, search, OCR
-  komaros-sys       hardware, GPU/drivers, power, Tailscale, services, backups, updates
-  komaros-server    HTTP API, SSE/WebSocket, embedded panel
-  komaros-cli       komaros binary
-  komaros-installer installer engine + wizard
-web/                panel sources (embedded at build time)
-packaging/          systemd units, server installer, USB/desktop/installer builds
-docs/               architecture, audits, guides, API, security
-```
+## Security
 
-## Security defaults
+- Argon2id password hashing, hashed API tokens, encrypted backend keys.
+- The daemon listens on `127.0.0.1` unless the operator explicitly changes it.
+- `ROOT` tools require a confirmation token and are audited.
+- The installer refuses the running-system disk and requires `WIPE-<device>`.
+- Installer finalisation removes the live account, its passwordless sudo rule and
+  the live autologin.
+- Report vulnerabilities privately; see `SECURITY.md`.
 
-- Panel binds to `127.0.0.1`; exposing it on the LAN or Tailscale is explicit.
-- Authentication is required by default; passwords are Argon2id, API tokens are
-  stored as SHA-256 hashes, secrets are encrypted with XChaCha20-Poly1305.
-- Every tool call is permission-checked (READ_ONLY/USER/ADMIN/ROOT), confirmed
-  when elevated, bounded by a timeout, and written to the audit log.
-- Destructive actions (disk install, restore, file edits, package installs)
-  require exact confirmation tokens.
-- Agents never get ROOT through the API; the maximum is configurable (ADMIN by
-  default) and validated per request.
-- Web search blocks private/loopback targets and pins DNS results (SSRF).
-- Plugins start disabled, cannot request root in their manifest, and cannot
-  escape their directory.
-
-## Tests
+## Building from source
 
 ```bash
-cargo test --workspace      # 216 tests
-cargo build --release
+cargo build --release --workspace
+packaging/debian/build-deb.sh
+sudo packaging/iso/build-iso.sh
 ```
 
-Integration tests spin a real HTTP server on an ephemeral port and cover auth,
-chat/streaming, sessions, jobs, agents, code map/impact, files, memory, tools,
-settings and the embedded panel. See `docs/TESTING.md`.
+Building the `.deb` and the ISOs requires Debian 12 with live-build, Calamares
+dependencies, xorriso and squashfs-tools. The full procedure, including QEMU
+tests, is in `docs/BUILD_ON_DEBIAN.md`.
 
-## Documentation
-
-`docs/ARCHITECTURE.md` · `docs/INSTALL.md` · `docs/AUDIT.md` ·
-`docs/AI_ENGINE.md` · `docs/MODEL_MANAGER.md` · `docs/GPU_MANAGER.md` ·
-`docs/MULTI_AGENT.md` · `docs/KALI_TOOLS.md` · `docs/ECC_INTEGRATION.md` ·
-`docs/REPOMAP_INTEGRATION.md` · `docs/API.md` · `docs/SECURITY.md` ·
-`docs/POWER_MANAGER.md` · `docs/BACKUP.md` · `docs/TESTING.md` ·
-`docs/TROUBLESHOOTING.md` · `docs/CONTRIBUTING.md` · `docs/LICENSES.md` ·
-`docs/USB_GUIDE.md` · `docs/DESKTOP_GUIDE.md` · `docs/SERVER_GUIDE.md` ·
-`docs/INSTALLER_GUIDE.md` · `docs/INSTALLATION.md` · `docs/BUILD_ON_DEBIAN.md` · `docs/LIVE_SYSTEM.md` ·
-`docs/BUILD_ISO.md` · `docs/LINUX_INSTALLER.md` · `docs/PARTITIONING.md` ·
-`docs/BOOT_PROCESS.md` · `docs/DRIVERS.md` · `docs/FIRST_BOOT.md` ·
-`docs/RECOVERY.md` · `docs/SECURITY_INSTALLER.md` · `docs/TEST_REPORT.md` ·
-`docs/BRANDING.md`
-
-## Distribution pipeline
+## Testing
 
 ```bash
-cargo build --release
-packaging/debian/build-deb.sh                 # .deb (+ AppImage if available)
-sudo packaging/iso/build-iso.sh               # Live + Installer ISO
+cargo test --workspace
+cargo clippy --workspace --all-targets
 scripts/iso/validate-iso.sh dist/iso/KomarOS-Live-x86_64.iso
-sudo scripts/iso/test-qemu.sh dist/iso/KomarOS-Live-x86_64.iso
 ```
 
-The pipeline is Debian-only and honest about its environment: see
-`docs/TEST_REPORT.md` for what was actually executed.
+The suite covers configuration, SQLite and FTS5, model management, agents, code
+intelligence, tool permissions and audit, hardware detection, backup/restore,
+the HTTP API, the installer plan and the update signature path.
 
-## Licence
+## Project status
 
-MIT for this repository. Upstream components keep their own licences; see
-`docs/LICENSES.md`. Model weights are separate works with their own licences.
+KomarOS is an early project. The daemon, CLI, panel and installer tooling are
+usable; the distribution images are built and validated by CI on every release.
+Features that are not implemented are listed under known limitations instead of
+being described as finished.
+
+## Known limitations
+
+- Secure Boot is not supported (unsigned kernel and modules).
+- Disk encryption (LUKS) is not implemented.
+- Btrfs is not offered by the installer until subvolume and rollback handling is
+  tested.
+- OS-level updates are handled by `apt`; the application updater does not touch
+  the kernel or the bootloader.
+- GPU driver installation is planned and audited, but not automatic.
+- The Live ISO boot menu is generated by live-build; the KomarOS GRUB theme is
+  applied to installed systems.
+- Models are not bundled. A machine without a model runs the mock backend.
+
+## License
+
+MIT — see `LICENSE`. Third-party components and their licenses are listed in
+`docs/LICENSES.md` and `docs/AUDIT.md`.

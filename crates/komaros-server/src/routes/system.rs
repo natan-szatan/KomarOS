@@ -234,7 +234,7 @@ pub struct GpuPlanRequest {
     pub action: Option<String>,
 }
 
-/// POST /v1/system/gpu/plan â€” planning only; execution needs a separate call.
+/// POST /v1/system/gpu/plan Ă˘â‚¬â€ť planning only; execution needs a separate call.
 pub async fn gpu_plan(Json(request): Json<GpuPlanRequest>) -> ApiResult<Json<serde_json::Value>> {
     let vendor = match request.vendor.to_ascii_lowercase().as_str() {
         "nvidia" => komaros_core::resources::GpuVendor::Nvidia,
@@ -310,7 +310,7 @@ pub async fn tailscale_info() -> ApiResult<Json<serde_json::Value>> {
     })))
 }
 
-/// POST /api/system/tailscale/install â€” returns the plan, never runs it.
+/// POST /api/system/tailscale/install Ă˘â‚¬â€ť returns the plan, never runs it.
 pub async fn tailscale_install(principal: Principal) -> ApiResult<Json<serde_json::Value>> {
     principal.require(AccessLevel::Admin, "install Tailscale")?;
     Ok(Json(tailscale::install_plan()))
@@ -391,14 +391,14 @@ pub async fn service_action(
 /// GET /v1/system/updates
 pub async fn updates_get(state: State<SharedState>) -> ApiResult<Json<serde_json::Value>> {
     let config = state.config_snapshot();
-    let feed = std::env::var("KOMAROS_UPDATE_FEED").unwrap_or_default();
-    let channel = config.updates.channel.clone();
+    let update_config = config.updates.clone();
     // The feed check uses a blocking HTTP client, so it must not run on an
     // async worker (dropping its runtime there aborts the request).
-    let info =
-        tokio::task::spawn_blocking(move || updates::check(komaros_core::VERSION, &channel, &feed))
+    let result =
+        tokio::task::spawn_blocking(move || updates::check_with_config(komaros_core::VERSION, &update_config))
             .await
             .map_err(|e| ApiError(KomarError::Internal(format!("update task: {e}"))))??;
+    let info = result.info.clone();
     let info_json = serde_json::to_value(&info)?;
     Ok(Json(json!({
         "current": info.current,
@@ -407,6 +407,7 @@ pub async fn updates_get(state: State<SharedState>) -> ApiResult<Json<serde_json
         "notes": info.notes,
         "url": info.download_url,
         "channel": info.channel,
+        "signature_verified": result.signed,
         "update": info_json,
     })))
 }
@@ -414,12 +415,12 @@ pub async fn updates_get(state: State<SharedState>) -> ApiResult<Json<serde_json
 /// POST /v1/system/update/check
 pub async fn updates_check(state: State<SharedState>) -> ApiResult<Json<serde_json::Value>> {
     let config = state.config_snapshot();
-    let feed = std::env::var("KOMAROS_UPDATE_FEED").unwrap_or_default();
-    let channel = config.updates.channel.clone();
-    let info =
-        tokio::task::spawn_blocking(move || updates::check(komaros_core::VERSION, &channel, &feed))
+    let update_config = config.updates.clone();
+    let result =
+        tokio::task::spawn_blocking(move || updates::check_with_config(komaros_core::VERSION, &update_config))
             .await
             .map_err(|e| ApiError(KomarError::Internal(format!("update task: {e}"))))??;
+    let info = result.info.clone();
     let info_json = serde_json::to_value(&info)?;
     Ok(Json(json!({
         "current": info.current,
@@ -427,6 +428,7 @@ pub async fn updates_check(state: State<SharedState>) -> ApiResult<Json<serde_js
         "available": info.available,
         "notes": info.notes,
         "url": info.download_url,
+        "signature_verified": result.signed,
         "update": info_json,
     })))
 }
@@ -557,7 +559,7 @@ pub async fn compute_mode_put(
     Ok(Json(json!({ "mode": mode.as_str() })))
 }
 
-/// GET /v1/system/summary â€” the compact payload the dashboard polls.
+/// GET /v1/system/summary Ă˘â‚¬â€ť the compact payload the dashboard polls.
 pub async fn summary(State(state): State<SharedState>) -> ApiResult<Json<serde_json::Value>> {
     let snapshot = state.snapshot();
     let jobs = state.store.list_jobs(None, 20)?;
@@ -586,3 +588,5 @@ fn _assert_arc_send_sync(state: &Arc<crate::state::AppState>) {
     fn assert_send_sync<T: Send + Sync>(_: &T) {}
     assert_send_sync(state);
 }
+
+

@@ -383,34 +383,6 @@ pub fn motd(paths: &AppPaths) -> Result<(), String> {
     Ok(())
 }
 
-/// `komaros update --check` runs locally, so a systemd timer does not need a
-/// session token.
-pub fn update_check(paths: &AppPaths) -> Result<(), String> {
-    let config = Config::load_or_default(&paths.config_file).unwrap_or_default();
-    let feed = std::env::var("KOMAROS_UPDATE_FEED").unwrap_or_default();
-    let info = komaros_sys::updates::check(komaros_core::VERSION, &config.updates.channel, &feed)
-        .map_err(|e| e.to_string())?;
-    let path = paths.home.join("update-status.json");
-    let body = serde_json::to_vec_pretty(&info).map_err(|e| e.to_string())?;
-    std::fs::write(&path, body).map_err(|e| e.to_string())?;
-    if info.available {
-        println!(
-            "update available: {} -> {} (channel {})",
-            info.current, info.latest, info.channel
-        );
-        if !info.notes.is_empty() {
-            println!("{}", info.notes);
-        }
-    } else {
-        println!(
-            "no newer version (current {}, channel {})",
-            info.current, info.channel
-        );
-    }
-    println!("status written to {}", path.display());
-    Ok(())
-}
-
 /// Write the default Linux configuration used by the packages when no file
 /// exists. Called by the Debian postinst, never overwrites an existing file.
 pub fn write_linux_config(path: &Path) -> Result<(), String> {
