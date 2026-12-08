@@ -1,0 +1,27 @@
+﻿[package]
+name = "komaros-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "komaros"
+path = "src/main.rs"
+
+[dependencies]
+komaros-core.workspace = true
+komaros-store.workspace = true
+komaros-ai.workspace = true
+komaros-agents.workspace = true
+komaros-code.workspace = true
+komaros-tools.workspace = true
+komaros-sys.workspace = true
+komaros-server.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 48" width="220" height="48" role="img" aria-labelledby="komaros-title">
+  <title id="komaros-title">KomarOS</title>
+  <g fill="none" stroke-linecap="round">
+    <path d="M24 12c4.6 0 8 3.6 8 8.2v5.4c0 5.6-3.4 10.4-8 12.4-4.6-2-8-6.8-8-12.4v-5.4c0-4.6 3.4-8.2 8-8.2Z" stroke="#5ad1a5" stroke-width="1.5"/>
+    <path d="M24 7v5M14.5 16.5 8 11M33.5 16.5 40 11M12 26H4M36 26h8M15 34l-6.5 6M33 34l6.5 6" stroke="#7aa2ff" stroke-width="1.3"/>
+  </g>
+  <circle cx="24" cy="22" r="2.8" fill="#5ad1a5"/>
+  <text x="52" y="29" font-family="Segoe UI, system-ui, sans-serif" font-size="19" font-weight="700" fill="#e6edf3">Komar<tspan fill="#5ad1a5">OS</tspan></text>
+  <text x="52" y="39" font-family="ui-monospace, Consolas, monospace" font-size="6.5" letter-spacing="1.6" fill="#8b9aa6">LOCAL AI · OFFLINE FIRST</text>
+</svg>

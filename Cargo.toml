@@ -1,0 +1,66 @@
+﻿[workspace]
+resolver = "2"
+members = [
+    "crates/komaros-core",
+    "crates/komaros-store",
+    "crates/komaros-ai",
+    "crates/komaros-agents",
+    "crates/komaros-code",
+    "crates/komaros-tools",
+    "crates/komaros-sys",
+    "crates/komaros-server",
+    "crates/komaros-cli",
+    "crates/komaros-installer",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+komaros-core = { path = "crates/komaros-core" }
+komaros-store = { path = "crates/komaros-store" }
+komaros-ai = { path = "crates/komaros-ai" }
+komaros-agents = { path = "crates/komaros-agents" }
+komaros-code = { path = "crates/komaros-code" }
+komaros-tools = { path = "crates/komaros-tools" }
+komaros-sys = { path = "crates/komaros-sys" }
+komaros-server = { path = "crates/komaros-server" }
+
+anyhow = "1"
+async-stream = "0.3"
+async-trait = "0.1"
+axum = { version = "0.8", features = ["ws", "macros"] }
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+chacha20poly1305 = "0.10"
+futures-util = "0.3"
+hex = "0.4"
+rand = "0.8"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sysinfo = "0.33"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+toml = "0.8"
+tower-http = { version = "0.6", features = ["cors", "trace", "compression-gzip", "timeout"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+url = "2"
+walkdir = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+argon2 = { version = "0.5", features = ["std"] }
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 1
+strip = true
+
+

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pl" data-density="comfortable">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f12">
+  <meta name="description" content="KomarOS — lokalny, offline-first panel AI. Modele, agenci, narzędzia, sprzęt i energia.">
+  <title>KomarOS</title>
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <div id="boot" class="boot" role="status" aria-live="polite">
+    <svg class="boot-logo" viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M24 10c5 0 9 4 9 9v6c0 6-4 11-9 13-5-2-9-7-9-13v-6c0-5 4-9 9-9Z" fill="none" stroke="#5ad1a5" stroke-width="1.6"/>
+      <path d="M24 5v5M13 15 6 9M35 15l7-6M11 25H3M37 25h8M14 34l-7 6M34 34l7 6" stroke="#7aa2ff" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="24" cy="21" r="3.2" fill="#5ad1a5"/>
+    </svg>
+    <span>Ładowanie KomarOS…</span>
+  </div>
+
+  <div id="login-screen" class="login-screen" hidden>
+    <div class="login-card">
+      <div class="login-brand">
+        <svg class="logo" viewBox="0 0 220 48" role="img" aria-label="KomarOS">
+          <g fill="none" stroke-linecap="round">
+            <path d="M24 12c4.6 0 8 3.6 8 8.2v5.4c0 5.6-3.4 10.4-8 12.4-4.6-2-8-6.8-8-12.4v-5.4c0-4.6 3.4-8.2 8-8.2Z" stroke="#5ad1a5" stroke-width="1.5"/>
+            <path d="M24 7v5M14.5 16.5 8 11M33.5 16.5 40 11M12 26H4M36 26h8M15 34l-6.5 6M33 34l6.5 6" stroke="#7aa2ff" stroke-width="1.3"/>
+          </g>
+          <circle cx="24" cy="22" r="2.8" fill="#5ad1a5"/>
+          <text x="52" y="29" font-family="Segoe UI, system-ui, sans-serif" font-size="19" font-weight="700" fill="#e6edf3">Komar<tspan fill="#5ad1a5">OS</tspan></text>
+          <text x="52" y="39" font-family="ui-monospace, Consolas, monospace" font-size="6.5" letter-spacing="1.6" fill="#8b9aa6">LOCAL AI · OFFLINE FIRST</text>
+        </svg>
+      </div>
+      <h1>Zaloguj się</h1>
+      <p class="muted">Panel działa lokalnie. Dane nie opuszczają tej maszyny.</p>
+      <form id="login-form" autocomplete="on">
+        <label class="field">
+          <span>Użytkownik</span>
+          <input id="login-user" name="username" autocomplete="username" required autofocus spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Hasło</span>
+          <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <p id="login-error" class="form-error" role="alert" hidden></p>
+        <button id="login-submit" class="btn btn-primary btn-block" type="submit">Zaloguj</button>
+      </form>
+      <p class="login-hint">Pierwsze uruchomienie? <code>komaros init</code> zapisze dane startowe w <code>bootstrap-credentials.txt</code>.</p>
+      <p class="login-foot muted">KomarOS · offline · <span id="login-host">localhost</span></p>
+    </div>
+  </div>
+
+  <div id="app" class="app" hidden>
+    <aside id="sidebar" class="sidebar" aria-label="Nawigacja główna">
+      <div class="brand-row">
+        <a class="brand" href="#/dashboard" aria-label="KomarOS — dashboard">
+          <svg class="logo" viewBox="0 0 220 48" role="img" aria-label="KomarOS">
+            <g fill="none" stroke-linecap="round">
+              <path d="M24 12c4.6 0 8 3.6 8 8.2v5.4c0 5.6-3.4 10.4-8 12.4-4.6-2-8-6.8-8-12.4v-5.4c0-4.6 3.4-8.2 8-8.2Z" stroke="#5ad1a5" stroke-width="1.5"/>
+              <path d="M24 7v5M14.5 16.5 8 11M33.5 16.5 40 11M12 26H4M36 26h8M15 34l-6.5 6M33 34l6.5 6" stroke="#7aa2ff" stroke-width="1.3"/>
+            </g>
+            <circle cx="24" cy="22" r="2.8" fill="#5ad1a5"/>
+            <text x="52" y="29" font-family="Segoe UI, system-ui, sans-serif" font-size="19" font-weight="700" fill="#e6edf3">Komar<tspan fill="#5ad1a5">OS</tspan></text>
+          </svg>
+        </a>
+        <button id="sidebar-close" class="icon-btn sidebar-close" type="button" aria-label="Zamknij menu">✕</button>
+      </div>
+      <nav id="nav-list" class="nav-list"></nav>
+      <div class="sidebar-foot">
+        <div class="health-line"><span id="api-dot" class="dot"></span><span id="api-label">API —</span></div>
+        <div class="health-line"><span id="ws-dot" class="dot"></span><span id="ws-label">WebSocket —</span></div>
+        <p class="sidebar-version" id="sidebar-version">KomarOS</p>
+      </div>
+    </aside>
+
+    <div id="scrim" class="scrim" hidden></div>
+
+    <div class="main-col">
+      <header class="topbar">
+        <button id="menu-btn" class="icon-btn menu-btn" type="button" aria-label="Otwórz menu" aria-expanded="false">☰</button>
+        <div class="topbar-title">
+          <span id="page-kicker" class="kicker">KomarOS</span>
+          <h1 id="page-title">Dashboard</h1>
+        </div>
+        <div class="topbar-actions">
+          <span id="top-status" class="status-pill" title="Stan połączenia"><span class="dot"></span><span>offline</span></span>
+          <button id="user-btn" class="user-btn" type="button" aria-haspopup="menu" aria-expanded="false">
+            <span id="user-avatar" class="avatar">?</span>
+            <span class="user-meta"><span id="user-name">—</span><small id="user-role">—</small></span>
+          </button>
+          <div id="user-menu" class="menu" role="menu" hidden>
+            <button type="button" data-action="settings" role="menuitem">Ustawienia</button>
+            <button type="button" data-action="logout" role="menuitem">Wyloguj</button>
+          </div>
+        </div>
+      </header>
+
+      <main id="view" class="view" tabindex="-1"></main>
+
+      <nav id="bottom-nav" class="bottom-nav" aria-label="Nawigacja mobilna"></nav>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  <div id="modal-root" class="modal-root" hidden></div>
+  <noscript><div class="noscript">KomarOS wymaga włączonego JavaScript.</div></noscript>
+</body>
+</html>

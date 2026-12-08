@@ -1,0 +1,10 @@
+/target
+/_audit
+/data
+/dist
+/build
+/.komaros
+**/__pycache__
+*.pyc
+*.log
+.komaros-home

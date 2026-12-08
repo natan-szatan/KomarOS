@@ -1,0 +1,28 @@
+[Unit]
+Description=KomarOS daemon (local AI panel, API and agents)
+Documentation=https://example.invalid/komaros/docs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=komaros
+Group=komaros
+Environment=KOMAROS_HOME=/var/lib/komaros
+Environment=KOMAROS_EDITION=server
+Environment=RUST_LOG=info,komaros=info
+ExecStart=/usr/local/bin/komarosd
+Restart=on-failure
+RestartSec=3
+# The daemon needs to start GPU probes and package-manager checks; it runs
+# unprivileged and escalates only through explicit, confirmed tool calls.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/var/lib/komaros /var/log/komaros
+LimitNOFILE=65536
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
