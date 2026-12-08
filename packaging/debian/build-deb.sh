@@ -226,10 +226,10 @@ stage_common komaros
 
 # --- installer package -------------------------------------------------------
 INST="$WORK/komaros-installer"
-mkdir -p "$INST/DEBIAN" "$INST/usr/bin" "$INST/usr/share/applications" "$INST/usr/share/doc/komaros-installer"
+mkdir -p "$INST/DEBIAN" "$INST/usr/bin" "$INST/usr/share/doc/komaros-installer"
 install -m 0755 "$BIN_DIR/komaros-installer" "$INST/usr/bin/komaros-installer"
-install -m 0644 "$ROOT/packaging/desktop/usr/share/applications/komaros-installer.desktop" \
-  "$INST/usr/share/applications/komaros-installer.desktop"
+# The desktop entry is shipped by the `komaros` package (it launches this tool);
+# duplicating it here makes dpkg refuse to unpack both packages together.
 install -m 0644 "$ROOT/docs/INSTALLER_GUIDE.md" "$INST/usr/share/doc/komaros-installer/INSTALLER_GUIDE.md" 2>/dev/null || true
 cat > "$INST/DEBIAN/control" <<EOF
 Package: komaros-installer
