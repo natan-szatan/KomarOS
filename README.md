@@ -217,4 +217,5 @@ being described as finished.
 ## License
 
 MIT — see `LICENSE`. Third-party components and their licenses are listed in
-`docs/LICENSES.md` and `docs/AUDIT.md`.
+`docs/LICENSES.md` and `docs/AUDIT.md`. The people and tools behind the project
+are listed in `CONTRIBUTORS.md`.
