@@ -99,17 +99,17 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
     "${bootloader_args[@]}"
     --initramfs live-boot
   )
-  # shellcheck disable=SC2086
-  lb config "${lb_args[@]}" 2>&1 | tee "$BUILD/logs/$variant-lb-config.log"
-
   # Older live-build releases (for example the one on Ubuntu runners) generate
-  # the retired "bookworm/updates" security suite, which no longer has a Release
-  # file and aborts debootstrap. Disable that archive there.
-  if grep -rq 'bookworm/updates' config/ 2>/dev/null; then
-    echo "live-build generated the retired bookworm/updates suite; disabling security archive"
-    lb config "${lb_args[@]}" --security false \
-      2>&1 | tee -a "$BUILD/logs/$variant-lb-config.log"
+  # the retired "bookworm/updates" security suite at archive time, which has no
+  # Release file and aborts debootstrap. Disable the security archive when the
+  # option exists; the packages still come from the main archive.
+  security_args=()
+  if lb config --help 2>&1 | grep -q -- '--security'; then
+    security_args=(--security false)
   fi
+  # shellcheck disable=SC2086
+  lb config "${lb_args[@]}" "${security_args[@]}" \
+    2>&1 | tee "$BUILD/logs/$variant-lb-config.log"
 
   if [ ${#bootloader_args[@]} -eq 0 ]; then
     if ! grep -q '^LB_BOOTLOADERS=' config/common 2>/dev/null; then
