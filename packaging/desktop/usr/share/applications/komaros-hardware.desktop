@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Hardware Diagnostics
+Name[pl]=Diagnostyka sprzętu KomarOS
+Comment=CPU, memory, GPU, storage and power checks
+Exec=xfce4-terminal -e "komaros doctor"
+Icon=komaros-hardware
+Terminal=false
+Categories=System;
+Keywords=hardware;gpu;cpu;diagnostics;
+StartupNotify=true

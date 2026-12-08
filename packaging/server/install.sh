@@ -1,138 +1,95 @@
 #!/usr/bin/env bash
-# KomarOS Server installer: adds the daemon to an existing Debian/Ubuntu system.
-# It does not replace the OS, the bootloader or the network configuration.
+# Install KomarOS Server on an existing Debian/Ubuntu system.
+# Prefers the .deb package; falls back to installing the release binaries.
 set -euo pipefail
 
 PREFIX=/usr/local/bin
-PORT=""
 NO_START=0
 ASSUME_YES=0
 DATA_DIR=/var/lib/komaros
-UNIT_DIR=/etc/systemd/system
+CONFIG_DIR=/etc/komaros
+LOG_DIR=/var/log/komaros
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 usage() {
   cat <<EOF
 Usage: sudo ./install.sh [options]
-
-  --prefix DIR     install binaries into DIR (default /usr/local/bin)
-  --port PORT      set the HTTP port in the unit (default: from config, 8080)
-  --no-start       install but do not enable/start the service
-  --yes            do not ask for confirmation
-  -h, --help       show this help
-
-The installer creates the system user "komaros", stores data in $DATA_DIR and
-installs komarosd.service. Existing KomarOS configuration is never overwritten.
+  --prefix DIR   binary prefix for the fallback path (default $PREFIX)
+  --no-start     install without starting the service
+  --yes          non-interactive confirmation
+  -h, --help
+Prefer: sudo apt-get install ./komaros_<version>_amd64.deb
 EOF
 }
-
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --prefix) PREFIX="$2"; shift 2 ;;
-    --port) PORT="$2"; shift 2 ;;
     --no-start) NO_START=1; shift ;;
     --yes|-y) ASSUME_YES=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) echo "unknown option: $1" >&2; usage; exit 2 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
 
-if [[ $EUID -ne 0 ]]; then
-  echo "error: run as root (sudo)" >&2
-  exit 1
+[[ $EUID -eq 0 ]] || { echo "error: run as root" >&2; exit 1; }
+command -v systemctl >/dev/null 2>&1 || { echo "error: systemd required" >&2; exit 1; }
+
+DEB=$(ls -1 "$ROOT_DIR"/dist/linux/komaros_*.deb "$SCRIPT_DIR"/komaros_*.deb 2>/dev/null | head -n1 || true)
+if [[ -n "$DEB" ]]; then
+  echo "Installing package $DEB"
+  if [[ $ASSUME_YES -ne 1 ]]; then
+    read -r -p "Install KomarOS on this system? [y/N] " answer
+    [[ "${answer:-n}" =~ ^[Yy]$ ]] || { echo "aborted"; exit 1; }
+  fi
+  apt-get install -y "$DEB"
+  if [[ $NO_START -eq 0 ]]; then
+    systemctl enable --now komaros.service komaros-update.timer
+  fi
+  echo "KomarOS installed. Panel: http://127.0.0.1:8080"
+  echo "Admin credentials: $DATA_DIR/bootstrap-credentials.txt (first start)"
+  exit 0
 fi
 
-if [[ -f /etc/os-release ]]; then
-  # shellcheck disable=SC1091
-  . /etc/os-release
-  echo "KomarOS Server installer on ${PRETTY_NAME:-unknown Linux}"
-  case "${ID:-}" in
-    debian|ubuntu|kali|linuxmint|pop) ;;
-    *) echo "warning: ${ID:-unknown} is not a tested distribution; installation continues, but systemd and paths are assumed." ;;
-  esac
-else
-  echo "warning: /etc/os-release missing; assuming a systemd-based Linux"
-fi
-
-if ! command -v systemctl >/dev/null 2>&1; then
-  echo "error: systemd is required for the service integration" >&2
-  exit 1
-fi
-
+# Fallback: binaries from target/release or dist/
 find_binary() {
   local name="$1"
-  for candidate in \
-    "$ROOT_DIR/dist/$name" \
-    "$ROOT_DIR/target/release/$name" \
-    "$ROOT_DIR/target/x86_64-unknown-linux-gnu/release/$name"; do
-    if [[ -x "$candidate" ]]; then
-      echo "$candidate"
-      return 0
-    fi
+  for candidate in "$ROOT_DIR/dist/$name" "$ROOT_DIR/target/release/$name"; do
+    [[ -x "$candidate" ]] && { echo "$candidate"; return 0; }
   done
   return 1
 }
-
-DAEMON="$(find_binary komarosd)" || { echo "error: komarosd binary not found; run 'cargo build --release' or unpack the release archive first" >&2; exit 1; }
-CLI="$(find_binary komaros)" || { echo "error: komaros CLI binary not found" >&2; exit 1; }
-
-echo
-echo "This will install:"
-echo "  $DAEMON -> $PREFIX/komarosd"
-echo "  $CLI -> $PREFIX/komaros"
-echo "  service komarosd.service"
-echo "  data directory $DATA_DIR (created if missing)"
-echo
-if [[ $ASSUME_YES -ne 1 ]]; then
-  read -r -p "Continue? [y/N] " answer
-  [[ "${answer:-n}" =~ ^[Yy]$ ]] || { echo "aborted"; exit 1; }
-fi
+DAEMON="$(find_binary komarosd)" || { echo "error: komarosd not found; build it or use the .deb" >&2; exit 1; }
+CLI="$(find_binary komaros)" || { echo "error: komaros not found" >&2; exit 1; }
 
 if ! id komaros >/dev/null 2>&1; then
-  useradd --system --home "$DATA_DIR" --shell /usr/sbin/nologin --comment "KomarOS service" komaros
-  echo "created user komaros"
+  adduser --system --ingroup komaros --home "$DATA_DIR" --no-create-home \
+    --shell /usr/sbin/nologin --gecos "KomarOS service" komaros 2>/dev/null || {
+      addgroup --system komaros
+      adduser --system --ingroup komaros --home "$DATA_DIR" --no-create-home \
+        --shell /usr/sbin/nologin --gecos "KomarOS service" komaros
+    }
 fi
-
-install -d -o komaros -g komaros -m 0750 "$DATA_DIR"
-install -d -m 0755 "$UNIT_DIR"
+install -d -o komaros -g komaros -m 0750 "$DATA_DIR" "$LOG_DIR"
+install -d -o root -g komaros -m 0750 "$CONFIG_DIR"
+if [[ ! -f "$CONFIG_DIR/komaros.toml" ]]; then
+  install -m 0660 -o root -g komaros "$ROOT_DIR/packaging/etc/komaros.toml" "$CONFIG_DIR/komaros.toml"
+fi
 install -m 0755 "$DAEMON" "$PREFIX/komarosd"
 install -m 0755 "$CLI" "$PREFIX/komaros"
-
-UNIT="$UNIT_DIR/komarosd.service"
-if [[ -f "$UNIT" ]]; then
-  cp -a "$UNIT" "$UNIT.bak.$(date +%Y%m%d%H%M%S)"
-  echo "existing unit backed up"
-fi
-install -m 0644 "$SCRIPT_DIR/../systemd/komarosd.service" "$UNIT"
-if [[ -n "$PORT" ]]; then
-  sed -i "s|^Environment=KOMAROS_HOME=.*|&\nEnvironment=KOMAROS_PORT=$PORT|" "$UNIT"
-fi
-
+install -d /usr/lib/komaros /usr/lib/systemd/system
+install -m 0755 "$ROOT_DIR/packaging/calamares/scripts/calamares-finalize.sh" /usr/lib/komaros/
+install -m 0644 "$ROOT_DIR/packaging/systemd/komaros.service" /usr/lib/systemd/system/
+install -m 0644 "$ROOT_DIR/packaging/systemd/komaros-firstboot.service" /usr/lib/systemd/system/
+install -m 0644 "$ROOT_DIR/packaging/systemd/komaros-update.service" /usr/lib/systemd/system/
+install -m 0644 "$ROOT_DIR/packaging/systemd/komaros-update.timer" /usr/lib/systemd/system/
+install -m 0644 "$ROOT_DIR/packaging/sysusers/komaros.tmpfiles" /usr/lib/tmpfiles.d/komaros.conf
+install -m 0644 "$ROOT_DIR/packaging/sysusers/komaros.sysusers" /usr/lib/sysusers.d/komaros.conf
+systemd-tmpfiles --create /usr/lib/tmpfiles.d/komaros.conf 2>/dev/null || true
 systemctl daemon-reload
-if [[ $NO_START -eq 1 ]]; then
-  echo "installed; start later with: systemctl enable --now komarosd"
-else
-  systemctl enable --now komarosd
-  sleep 2
-  systemctl --no-pager --lines=5 status komarosd || true
+if [[ $NO_START -eq 0 ]]; then
+  systemctl enable --now komaros.service komaros-update.timer
 fi
-
-PORT_SHOWN="${PORT:-8080}"
-cat <<EOF
-
-KomarOS Server is installed.
-
-  panel:  http://127.0.0.1:${PORT_SHOWN}/
-  API:    http://127.0.0.1:${PORT_SHOWN}/v1
-  data:   $DATA_DIR
-  logs:   journalctl -u komarosd -f
-  admin:  the first start writes $DATA_DIR/bootstrap-credentials.txt
-
-Next steps:
-  1. open the panel and log in as admin (delete the credentials file afterwards)
-  2. import a GGUF model or connect Ollama in Models
-  3. optionally enable Tailscale: sudo tailscale up --hostname komaros
-     and set server.tailscale_bind = true in $DATA_DIR/komaros.toml
-
-EOF
+sleep 2
+systemctl --no-pager --lines=5 status komaros.service || true
+echo "KomarOS installed. Panel: http://127.0.0.1:8080"

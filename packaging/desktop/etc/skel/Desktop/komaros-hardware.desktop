@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Hardware Diagnostics
+Exec=xfce4-terminal -e "komaros doctor"
+Icon=komaros-hardware
+Terminal=false

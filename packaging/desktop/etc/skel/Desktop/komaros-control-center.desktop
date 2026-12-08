@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Control Center
+Exec=komaros-control-center
+Icon=komaros
+Terminal=false

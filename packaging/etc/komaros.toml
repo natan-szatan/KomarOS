@@ -1,0 +1,102 @@
+# KomarOS system configuration (installed by the package).
+# User settings are saved here by the panel; keep this file writable by the
+# komaros group if the service should be able to update it.
+
+edition = "desktop"
+language = "pl"
+timezone = "Europe/Warsaw"
+
+[server]
+bind = "127.0.0.1"
+port = 8080
+tailscale_bind = false
+request_timeout_secs = 600
+rate_limit_per_minute = 240
+
+[ai]
+default_backend = "ollama"
+default_model = ""
+compute_mode = "AUTO"
+context_tokens = 8192
+max_tokens = 1024
+temperature = 0.7
+keep_alive_secs = 300
+
+[agents]
+enabled = true
+max_parallel = 4
+max_agents = 15
+require_review_for_code = true
+enable_hooks = false
+
+[tools]
+enabled = true
+default_level = "USER"
+max_output_bytes = 524288
+default_timeout_secs = 300
+sandbox_mode = "none"
+audit_every_call = true
+
+[hardware]
+sample_interval_secs = 5
+cpu_threads = 0
+reserve_ram_mb = 1024
+max_temperature_c = 95
+gpu_enabled = true
+
+[power]
+enabled = true
+normal_percent = 60
+saver_percent = 40
+conserve_percent = 25
+critical_percent = 15
+shutdown_percent = 0
+unload_models_on_critical = true
+
+[security]
+require_auth = true
+session_ttl_hours = 72
+max_login_attempts = 8
+lockout_minutes = 15
+agent_default_level = "USER"
+max_agent_level = "ADMIN"
+audit_retention_days = 90
+
+[search]
+enabled = true
+provider = "duckduckgo"
+max_results = 8
+fetch_timeout_secs = 20
+allow_private_networks = false
+
+[tailscale]
+enabled = false
+hostname = "komaros"
+auto_install = false
+serve_port = 8080
+
+[updates]
+channel = "stable"
+auto_check = true
+check_interval_hours = 24
+keep_backups = 3
+
+[[ai.backends]]
+id = "ollama"
+kind = "ollama"
+enabled = true
+endpoint = "http://127.0.0.1:11434"
+
+[[ai.backends]]
+id = "llamacpp"
+kind = "openai"
+enabled = false
+endpoint = "http://127.0.0.1:8082"
+
+[[ai.backends]]
+id = "pithos"
+kind = "pithos"
+enabled = false
+endpoint = "http://127.0.0.1:8081"
+binary = "/opt/komaros/pithos/lfm3-next"
+model_path = "/var/lib/komaros/models/LFM3-1.7B-Q4_K_M.gguf"

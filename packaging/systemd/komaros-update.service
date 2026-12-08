@@ -1,0 +1,19 @@
+[Unit]
+Description=KomarOS update availability check
+Documentation=file:/usr/share/doc/komaros/UPDATES.md
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/komaros/komaros.toml
+
+[Service]
+Type=oneshot
+User=komaros
+Group=komaros
+Environment=KOMAROS_HOME=/var/lib/komaros
+Environment=KOMAROS_CONFIG=/etc/komaros/komaros.toml
+Environment=KOMAROS_LOG_DIR=/var/log/komaros
+ExecStart=/usr/bin/komaros update --check
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/komaros

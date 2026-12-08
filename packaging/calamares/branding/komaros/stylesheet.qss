@@ -1,0 +1,96 @@
+/* KomarOS Calamares stylesheet: graphite surfaces, mint accents. */
+QWidget {
+    background-color: #090B10;
+    color: #F4F7FA;
+    font-family: "Segoe UI", "Noto Sans", sans-serif;
+    font-size: 14px;
+}
+QMainWindow, #mainApp, #contentApp {
+    background-color: #090B10;
+}
+#sidebarApp {
+    background-color: #0F141B;
+    border-right: 1px solid #28313C;
+}
+QLabel {
+    color: #F4F7FA;
+    background: transparent;
+}
+QLabel#heading, QLabel#title {
+    font-size: 20px;
+    font-weight: 600;
+    color: #F4F7FA;
+}
+QLabel#description {
+    color: #929BAA;
+}
+QPushButton {
+    background-color: #1C2330;
+    color: #F4F7FA;
+    border: 1px solid #28313C;
+    border-radius: 8px;
+    padding: 7px 16px;
+}
+QPushButton:hover {
+    border-color: #42D9A5;
+}
+QPushButton:default, QPushButton#nextButton {
+    background-color: #42D9A5;
+    color: #090B10;
+    border-color: #42D9A5;
+    font-weight: 600;
+}
+QPushButton:disabled {
+    background-color: #151923;
+    color: #5A6470;
+}
+QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox {
+    background-color: #151923;
+    color: #F4F7FA;
+    border: 1px solid #28313C;
+    border-radius: 6px;
+    padding: 5px 8px;
+    selection-background-color: #42D9A5;
+    selection-color: #090B10;
+}
+QComboBox QAbstractItemView {
+    background-color: #151923;
+    selection-background-color: #1C2330;
+}
+QProgressBar {
+    background-color: #151923;
+    border: 1px solid #28313C;
+    border-radius: 6px;
+    text-align: center;
+    color: #F4F7FA;
+}
+QProgressBar::chunk {
+    background-color: #42D9A5;
+    border-radius: 5px;
+}
+QListView, QTreeView, QTableView {
+    background-color: #0F141B;
+    alternate-background-color: #131A22;
+    border: 1px solid #28313C;
+}
+QHeaderView::section {
+    background-color: #151923;
+    color: #929BAA;
+    border: 0;
+    padding: 6px;
+}
+QScrollBar:vertical {
+    background: #0F141B;
+    width: 10px;
+}
+QScrollBar::handle:vertical {
+    background: #28313C;
+    border-radius: 5px;
+    min-height: 30px;
+}
+QToolTip {
+    background-color: #1C2330;
+    color: #F4F7FA;
+    border: 1px solid #42D9A5;
+    padding: 4px;
+}

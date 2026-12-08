@@ -4,6 +4,8 @@ use komaros_core::config::Config;
 use komaros_core::paths::AppPaths;
 use serde_json::Value;
 
+mod firstboot;
+
 struct Opts {
     raw: Vec<String>,
     positionals: Vec<String>,
@@ -665,6 +667,38 @@ async fn run(paths: AppPaths) -> Result<(), String> {
                 .map_err(|e| e.to_string())
         }
         "doctor" => doctor(&paths).await,
+        "firstboot" => {
+            let options = firstboot::Options {
+                assume_yes: opts.switch("yes"),
+                force: opts.switch("force"),
+                model: opts.flag("model").map(str::to_string),
+                backend: opts.flag("backend").map(str::to_string),
+                skip_network: opts.switch("skip-network"),
+            };
+            firstboot::run(&paths, options).await
+        }
+        "motd" => firstboot::motd(&paths),
+        "update" => {
+            if opts.positionals.get(1).map(String::as_str) == Some("check") || opts.switch("check")
+            {
+                firstboot::update_check(&paths)
+            } else {
+                Err("usage: komaros update --check".into())
+            }
+        }
+        "config" => {
+            if opts.positionals.get(1).map(String::as_str) == Some("init-linux") {
+                let target = opts
+                    .flag("path")
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| paths.config_file.clone());
+                firstboot::write_linux_config(&target).map(|_| {
+                    println!("wrote default Linux configuration to {}", target.display());
+                })
+            } else {
+                Err("usage: komaros config init-linux [--path FILE]".into())
+            }
+        }
         "login" => login(&paths, &opts).await,
         "logout" => {
             let _ = std::fs::remove_file(paths.home.join("cli-token"));
@@ -1025,6 +1059,10 @@ COMMANDS
   init                         create the data directory and configuration
   serve                        run the daemon (panel + API on port 8080)
   doctor                       check configuration, database, models, backends, hardware
+  firstboot [--yes] [--force] [--model PATH] [--backend ID]   post-install setup
+  motd                         terminal status block (real service/model state)
+  update --check               check the configured update feed locally
+  config init-linux [--path]   write the default /etc/komaros configuration
   login [--user U]             obtain a session token and store it locally
   logout                       remove the stored token
   status                       system status (needs the daemon)

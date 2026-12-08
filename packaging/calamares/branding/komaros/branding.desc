@@ -1,0 +1,32 @@
+---
+componentName: komaros
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 1100px, 720px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+    productName:         KomarOS
+    shortProductName:    KomarOS
+    version:             0.1.0
+    shortVersion:        0.1
+    versionedName:       KomarOS 0.1.0
+    shortVersionedName:  KomarOS 0.1
+    bootloaderEntryName: KomarOS
+    productUrl:          https://komaros.local
+    supportUrl:          https://komaros.local/support
+    knownIssuesUrl:      https://komaros.local/issues
+    releaseNotesUrl:     ""
+    donateUrl:           ""
+images:
+    productIcon:         "komaros-icon.png"
+    productLogo:         "komaros-logo.png"
+    productWallpaper:    "komaros-background.png"
+    productWelcome:      "komaros-welcome.png"
+style:
+    sidebarBackground:    "#0F141B"
+    sidebarText:          "#F4F7FA"
+    sidebarTextSelect:    "#090B10"
+    sidebarTextHighlight: "#42D9A5"

@@ -1,0 +1,72 @@
+#!/bin/sh
+# Build-time hook: install KomarOS from the locally built .deb and configure the
+# live session. Runs inside the chroot as root.
+set -eu
+
+log() { printf '[komaros-live] %s\n' "$*"; }
+
+log "installing KomarOS package"
+if ls /opt/komaros/packages/komaros_*.deb >/dev/null 2>&1; then
+    dpkg -i /opt/komaros/packages/komaros_*.deb || apt-get -f install -y
+else
+    log "ERROR: komaros package missing from /opt/komaros/packages"
+    exit 1
+fi
+
+log "creating live user"
+if ! id live >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -G sudo live
+    echo 'live:live' | chpasswd
+    echo 'live ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-komaros-live
+    chmod 0440 /etc/sudoers.d/90-komaros-live
+fi
+
+install -d -o komaros -g komaros -m 0750 /var/lib/komaros /var/log/komaros
+install -d -m 0755 /etc/komaros
+if [ ! -f /etc/komaros/komaros.toml ]; then
+    install -m 0660 -o root -g komaros /usr/share/komaros/komaros.toml.default /etc/komaros/komaros.toml
+fi
+
+# Live sessions do not run the first-boot wizard; it belongs to installed systems.
+systemctl mask komaros-firstboot.service >/dev/null 2>&1 || true
+systemctl enable komaros.service >/dev/null 2>&1 || true
+systemctl enable komaros-update.timer >/dev/null 2>&1 || true
+
+# Calamares configuration and branding (owned by the ISO, not by the deb).
+if [ -d /opt/komaros/calamares ]; then
+    install -d -m 0755 /etc/calamares
+    cp -a /opt/komaros/calamares/. /etc/calamares/
+fi
+if [ -f /usr/lib/komaros/calamares-finalize.sh ]; then
+    chmod 0755 /usr/lib/komaros/calamares-finalize.sh
+fi
+
+# Autologin in the live session.
+install -d -m 0755 /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/50-komaros-live.conf <<CONF
+[Seat:*]
+autologin-user=live
+autologin-user-timeout=0
+user-session=xfce
+CONF
+
+# Serial console for automated verification; root shell only with komaros.test=1.
+systemctl enable komaros-test-serial.service >/dev/null 2>&1 || true
+
+# Remove live-session secrets/state that must not leak into an installed system.
+rm -f /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null || true
+rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
+rm -rf /var/lib/komaros/* 2>/dev/null || true
+install -d -o komaros -g komaros -m 0750 /var/lib/komaros
+
+# Desktop wallpaper for the live user.
+install -d -o live -g live -m 0755 /home/live/Desktop
+for entry in komaros-control-center komaros-installer komaros-terminal komaros-hardware; do
+    if [ -f "/usr/share/applications/$entry.desktop" ]; then
+        cp "/usr/share/applications/$entry.desktop" "/home/live/Desktop/$entry.desktop"
+        chown live:live "/home/live/Desktop/$entry.desktop"
+        chmod 0755 "/home/live/Desktop/$entry.desktop"
+    fi
+done
+
+log "live configuration complete"

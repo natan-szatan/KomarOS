@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Install KomarOS
+Exec=xfce4-terminal -e "sudo komaros-installer"
+Icon=komaros-installer
+Terminal=false

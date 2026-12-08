@@ -1,0 +1,29 @@
+#!/bin/sh
+# Open the local KomarOS panel, starting the service if it is installed but
+# stopped and the caller is allowed to start it.
+set -eu
+
+URL="${1:-/}"
+BASE="http://127.0.0.1:8080"
+
+if command -v systemctl >/dev/null 2>&1; then
+    if ! systemctl is-active --quiet komaros.service; then
+        systemctl start komaros.service 2>/dev/null || true
+    fi
+fi
+
+for _ in $(seq 1 20); do
+    if command -v curl >/dev/null 2>&1 && curl -fsS --max-time 1 "$BASE/healthz" >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.5
+done
+
+if command -v xdg-open >/dev/null 2>&1; then
+    exec xdg-open "$BASE$URL"
+fi
+if command -v firefox-esr >/dev/null 2>&1; then
+    exec firefox-esr "$BASE$URL"
+fi
+printf 'KomarOS panel: %s%s\n' "$BASE" "$URL"
+printf 'No browser found. Open the address manually.\n'

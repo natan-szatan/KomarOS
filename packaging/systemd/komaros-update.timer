@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily KomarOS update check
+Documentation=file:/usr/share/doc/komaros/UPDATES.md
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=6h
+Persistent=true
+Unit=komaros-update.service
+
+[Install]
+WantedBy=timers.target

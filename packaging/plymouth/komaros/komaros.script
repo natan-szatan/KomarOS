@@ -1,0 +1,71 @@
+# KomarOS Plymouth script theme.
+# Draws the generated background, the circuit mascot and a thin mint progress bar.
+# Critical boot messages are still shown by Plymouth's message callback.
+
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+
+background = Image("background.png").Scale(screen_width, screen_height);
+background_sprite = Sprite(background);
+background_sprite.SetZ(-100);
+
+logo_size = Math.Int(screen_height / 4);
+logo = Image("logo.png").Scale(logo_size, logo_size);
+logo_sprite = Sprite(logo);
+logo_sprite.SetX(screen_width / 2 - logo_size / 2);
+logo_sprite.SetY(Math.Int(screen_height * 0.22));
+logo_sprite.SetZ(10);
+
+title = Image.Text("KomarOS", 0.96, 0.97, 0.98);
+title_sprite = Sprite(title);
+title_sprite.SetX(screen_width / 2 - title.GetWidth() / 2);
+title_sprite.SetY(Math.Int(screen_height * 0.57));
+title_sprite.SetZ(10);
+
+subtitle = Image.Text("LOCAL AI  \u2022  OFFLINE FIRST", 0.57, 0.61, 0.67);
+subtitle_sprite = Sprite(subtitle);
+subtitle_sprite.SetX(screen_width / 2 - subtitle.GetWidth() / 2);
+subtitle_sprite.SetY(Math.Int(screen_height * 0.64));
+subtitle_sprite.SetZ(10);
+
+bar_width = Math.Int(screen_width * 0.26);
+bar_height = 4;
+bar_x = screen_width / 2 - bar_width / 2;
+bar_y = Math.Int(screen_height * 0.78);
+
+bar_bg = Image("progress-bg.png").Scale(bar_width, bar_height);
+bar_bg_sprite = Sprite(bar_bg);
+bar_bg_sprite.SetX(bar_x);
+bar_bg_sprite.SetY(bar_y);
+bar_bg_sprite.SetZ(10);
+
+bar_fill = Image("progress-fill.png");
+bar_fill_sprite = Sprite(bar_fill);
+bar_fill_sprite.SetX(bar_x);
+bar_fill_sprite.SetY(bar_y);
+bar_fill_sprite.SetZ(11);
+bar_fill_sprite.SetOpacity(0);
+
+message_sprite = Sprite();
+message_sprite.SetX(screen_width / 2);
+message_sprite.SetY(Math.Int(screen_height * 0.86));
+message_sprite.SetZ(20);
+
+fun progress_callback(duration, progress) {
+    width = Math.Int(bar_width * progress);
+    if (width < 1) {
+        bar_fill_sprite.SetOpacity(0);
+    } else {
+        bar_fill_sprite.SetImage(Image("progress-fill.png").Scale(width, bar_height));
+        bar_fill_sprite.SetOpacity(1);
+    }
+}
+
+fun message_callback(text) {
+    message = Image.Text(text, 0.70, 0.75, 0.82);
+    message_sprite.SetImage(message);
+    message_sprite.SetX(screen_width / 2 - message.GetWidth() / 2);
+}
+
+Plymouth.SetBootProgressFunction(progress_callback);
+Plymouth.SetDisplayMessageFunction(message_callback);

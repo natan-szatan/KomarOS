@@ -26,20 +26,43 @@ impl AppPaths {
     /// 1. `KOMAROS_HOME`
     /// 2. `%APPDATA%\KomarOS` on Windows, `$XDG_DATA_HOME/komaros` otherwise
     /// 3. `./.komaros-home` as a last resort (portable mode)
+    ///
+    /// System packages additionally set `KOMAROS_CONFIG` (normally
+    /// `/etc/komaros/komaros.toml`) and `KOMAROS_LOG_DIR`
+    /// (`/var/log/komaros`), so the data directory can stay on `/var/lib`.
     pub fn discover() -> Result<Self> {
-        if let Some(home) = std::env::var_os("KOMAROS_HOME") {
+        let mut paths = if let Some(home) = std::env::var_os("KOMAROS_HOME") {
             if !home.is_empty() {
-                return Ok(Self::new(PathBuf::from(home)));
+                Self::new(PathBuf::from(home))
+            } else if let Some(dir) = platform_data_dir() {
+                Self::new(dir)
+            } else {
+                Self::new(
+                    std::env::current_dir()
+                        .map_err(|e| KomarError::Config(format!("cannot determine cwd: {e}")))?
+                        .join(".komaros-home"),
+                )
+            }
+        } else if let Some(dir) = platform_data_dir() {
+            Self::new(dir)
+        } else {
+            Self::new(
+                std::env::current_dir()
+                    .map_err(|e| KomarError::Config(format!("cannot determine cwd: {e}")))?
+                    .join(".komaros-home"),
+            )
+        };
+        if let Some(config) = std::env::var_os("KOMAROS_CONFIG") {
+            if !config.is_empty() {
+                paths.config_file = PathBuf::from(config);
             }
         }
-        if let Some(dir) = platform_data_dir() {
-            return Ok(Self::new(dir));
+        if let Some(logs) = std::env::var_os("KOMAROS_LOG_DIR") {
+            if !logs.is_empty() {
+                paths.logs_dir = PathBuf::from(logs);
+            }
         }
-        Ok(Self::new(
-            std::env::current_dir()
-                .map_err(|e| KomarError::Config(format!("cannot determine cwd: {e}")))?
-                .join(".komaros-home"),
-        ))
+        Ok(paths)
     }
 
     pub fn new(home: impl Into<PathBuf>) -> Self {

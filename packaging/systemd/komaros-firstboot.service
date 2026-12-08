@@ -1,0 +1,28 @@
+[Unit]
+Description=KomarOS first boot setup
+Documentation=file:/usr/share/doc/komaros/FIRST_BOOT.md
+After=komaros.service network-online.target
+Wants=komaros.service
+ConditionPathExists=!/var/lib/komaros/.firstboot-done
+Before=getty@tty1.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+Group=root
+Environment=KOMAROS_HOME=/var/lib/komaros
+Environment=KOMAROS_CONFIG=/etc/komaros/komaros.toml
+Environment=KOMAROS_LOG_DIR=/var/log/komaros
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+ExecStart=/usr/bin/komaros firstboot
+ExecStartPost=-/bin/sh -c 'test -e /var/lib/komaros/.firstboot-done || echo "first boot was not completed; it will run again on the next boot" >/dev/console'
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=multi-user.target

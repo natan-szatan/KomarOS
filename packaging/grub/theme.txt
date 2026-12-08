@@ -1,0 +1,45 @@
+﻿# KomarOS GRUB theme
+# The pf2 fonts are generated during the ISO build from DejaVu Sans.
+
+desktop-image: "background.png"
+desktop-color: "#090B10"
+
++ boot_menu {
+    left = 18%
+    top = 42%
+    width = 64%
+    height = 40%
+    item_color = "#929BAA"
+    selected_item_color = "#090B10"
+    item_height = 30
+    item_spacing = 8
+    scrollbar = false
+}
+
++ label {
+    top = 8%
+    left = 0
+    width = 100%
+    align = "center"
+    color = "#F4F7FA"
+    text = "KomarOS"
+}
+
++ label {
+    top = 15%
+    left = 0
+    width = 100%
+    align = "center"
+    color = "#42D9A5"
+    text = "LOCAL AI  |  OFFLINE FIRST"
+}
+
++ label {
+    top = 86%
+    left = 0
+    width = 100%
+    align = "center"
+    color = "#6B7785"
+    text = "Use the arrow keys to select an entry. Enter boots. E edits the entry."
+}
+

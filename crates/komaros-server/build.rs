@@ -3,20 +3,23 @@ use std::path::{Path, PathBuf};
 fn main() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let web = root.join("..").join("..").join("web");
+    let branding = root.join("..").join("..").join("assets").join("branding");
     println!("cargo:rerun-if-changed={}", web.display());
+    println!("cargo:rerun-if-changed={}", branding.display());
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let fallback = out.join("index.html");
     std::fs::write(
         &fallback,
         b"<!doctype html><meta charset=\"utf-8\"><title>KomarOS</title>\
-          <body style=\"background:#0b0f12;color:#e6edf3;font-family:system-ui;padding:2rem\">\
+          <body style=\"background:#090B10;color:#F4F7FA;font-family:system-ui;padding:2rem\">\
           <h1>KomarOS</h1><p>The web interface was not bundled with this build. \
           The API is available at <code>/v1</code> and <code>/openapi.json</code>.</p></body>",
     )
     .unwrap();
 
     let mut entries: Vec<(String, String, PathBuf)> = vec![];
-    collect(&web, &web, &mut entries);
+    collect(&web, &web, "", &mut entries);
+    collect(&branding, &branding, "branding", &mut entries);
     if !entries.iter().any(|(p, _, _)| p == "index.html") {
         entries.push(("index.html".into(), "text/html".into(), fallback));
     }
@@ -35,14 +38,14 @@ fn main() {
     std::fs::write(out.join("web_assets.rs"), code).unwrap();
 }
 
-fn collect(base: &Path, dir: &Path, out: &mut Vec<(String, String, PathBuf)>) {
+fn collect(base: &Path, dir: &Path, prefix: &str, out: &mut Vec<(String, String, PathBuf)>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            collect(base, &path, out);
+            collect(base, &path, prefix, out);
             continue;
         }
         let Ok(rel) = path.strip_prefix(base) else {
@@ -52,6 +55,11 @@ fn collect(base: &Path, dir: &Path, out: &mut Vec<(String, String, PathBuf)>) {
         if rel.starts_with('_') || rel.ends_with(".map") {
             continue;
         }
+        let url = if prefix.is_empty() {
+            rel.clone()
+        } else {
+            format!("{prefix}/{rel}")
+        };
         let mime = match path
             .extension()
             .map(|e| e.to_string_lossy().to_ascii_lowercase())
@@ -65,10 +73,10 @@ fn collect(base: &Path, dir: &Path, out: &mut Vec<(String, String, PathBuf)>) {
             Some("jpg") | Some("jpeg") => "image/jpeg",
             Some("webp") => "image/webp",
             Some("ico") => "image/x-icon",
-            Some("json") => "application/json",
+            Some("json") | Some("toml") => "application/json",
             Some("woff2") => "font/woff2",
             _ => "application/octet-stream",
         };
-        out.push((rel, mime.into(), path));
+        out.push((url, mime.into(), path));
     }
 }

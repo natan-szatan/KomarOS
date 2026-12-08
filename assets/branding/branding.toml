@@ -1,0 +1,88 @@
+# KomarOS visual identity manifest.
+# Every component reads paths from here; do not hard-code asset locations.
+
+[product]
+name = "KomarOS"
+slogan = "LOCAL AI • OFFLINE FIRST"
+locale = "pl-PL"
+branding_version = "1.0.0"
+product_version = "0.1.0"
+vendor = "KomarOS"
+website = "https://komaros.local"
+licence = "MIT"
+
+[colors]
+background = "#090B10"
+surface = "#151923"
+surface_light = "#1C2330"
+green = "#42D9A5"
+green_bright = "#50E6B5"
+cyan = "#62C9C5"
+white = "#F4F7FA"
+muted = "#929BAA"
+border = "#28313C"
+danger = "#FF5268"
+warning = "#E8B75A"
+
+[logo]
+symbol = "logo/komaros-symbol.png"
+symbol_svg = "logo/komaros-symbol.svg"
+horizontal = "logo/komaros-horizontal.png"
+horizontal_svg = "logo/komaros-horizontal.svg"
+full = "logo/komaros-full.png"
+full_svg = "logo/komaros-full.svg"
+wordmark = "logo/komaros-wordmark.png"
+transparent = "logo/komaros-transparent.png"
+
+[icons.app]
+svg = "icons/app/komaros.svg"
+ico = "icons/app/komaros.ico"
+png = ["icons/app/16.png", "icons/app/32.png", "icons/app/48.png",
+       "icons/app/64.png", "icons/app/128.png", "icons/app/256.png",
+       "icons/app/512.png"]
+
+[icons.modules]
+ai_models = "icons/modules/ai-models/icon.svg"
+agents = "icons/modules/agents/icon.svg"
+code = "icons/modules/code/icon.svg"
+terminal = "icons/modules/terminal/icon.svg"
+hardware = "icons/modules/hardware/icon.svg"
+security = "icons/modules/security/icon.svg"
+network = "icons/modules/network/icon.svg"
+storage = "icons/modules/storage/icon.svg"
+power = "icons/modules/power/icon.svg"
+settings = "icons/modules/settings/icon.svg"
+plugins = "icons/modules/plugins/icon.svg"
+installer = "icons/modules/installer/icon.svg"
+
+[desktop]
+wallpaper = "desktop/wallpaper-default.png"
+wallpaper_4k = "desktop/wallpaper-4k.png"
+wallpaper_minimal = "desktop/wallpaper-minimal.png"
+wallpaper_fullhd = "desktop/wallpaper-1920.png"
+
+[boot]
+logo = "boot/boot-logo.png"
+background = "boot/boot-background.png"
+plymouth_logo = "boot/plymouth/logo.png"
+
+[installer]
+background = "installer/installer-background.png"
+logo = "installer/installer-logo.png"
+welcome = "installer/installer-welcome.png"
+
+[login]
+background = "login/login-background.png"
+
+[ui]
+dashboard_hero = "ui/dashboard/hero.png"
+loader = "ui/loading/loader.png"
+empty = "ui/empty-states/empty.png"
+no_model = "ui/empty-states/no-model.png"
+no_results = "ui/empty-states/no-results.png"
+
+[ui.strings]
+welcome = "Welcome to KomarOS"
+install = "Install KomarOS"
+installed = "Installation completed"
+version = "Linux Operating System"

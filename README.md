@@ -55,6 +55,8 @@ Verified in this repository, on Windows 11, with `cargo test --workspace`
 | CLI (`komaros`) | working |
 | Installer plans, validation, dry-run, token confirmation | working; real disk writes require a Linux live environment |
 | ISO/USB/desktop build scripts | provided; require a Debian build host and were **not** executed here |
+| Visual identity (logo, icons, wallpapers, panel, Calamares, Plymouth, GRUB) | generated, validated and integrated; OS boot appearance not verified |
+| Linux packages (.deb) and ISOs | pipeline prepared; **not built** in this Windows environment (no Debian host) |
 
 Nothing in this repository pretends to be tested where it was not. See
 `docs/AUDIT.md` for the upstream audit and `docs/TROUBLESHOOTING.md` for
@@ -167,7 +169,24 @@ settings and the embedded panel. See `docs/TESTING.md`.
 `docs/POWER_MANAGER.md` · `docs/BACKUP.md` · `docs/TESTING.md` ·
 `docs/TROUBLESHOOTING.md` · `docs/CONTRIBUTING.md` · `docs/LICENSES.md` ·
 `docs/USB_GUIDE.md` · `docs/DESKTOP_GUIDE.md` · `docs/SERVER_GUIDE.md` ·
-`docs/INSTALLER_GUIDE.md`
+`docs/INSTALLER_GUIDE.md` · `docs/INSTALLATION.md` · `docs/LIVE_SYSTEM.md` ·
+`docs/BUILD_ISO.md` · `docs/LINUX_INSTALLER.md` · `docs/PARTITIONING.md` ·
+`docs/BOOT_PROCESS.md` · `docs/DRIVERS.md` · `docs/FIRST_BOOT.md` ·
+`docs/RECOVERY.md` · `docs/SECURITY_INSTALLER.md` · `docs/TEST_REPORT.md` ·
+`docs/BRANDING.md`
+
+## Distribution pipeline
+
+```bash
+cargo build --release
+packaging/debian/build-deb.sh                 # .deb (+ AppImage if available)
+sudo packaging/iso/build-iso.sh               # Live + Installer ISO
+scripts/iso/validate-iso.sh dist/iso/KomarOS-Live-x86_64.iso
+sudo scripts/iso/test-qemu.sh dist/iso/KomarOS-Live-x86_64.iso
+```
+
+The pipeline is Debian-only and honest about its environment: see
+`docs/TEST_REPORT.md` for what was actually executed.
 
 ## Licence
 

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS AI Manager
+Name[pl]=Menedżer AI KomarOS
+Comment=Models, agents and local inference
+Exec=komaros-open-panel /#/models
+Icon=komaros-ai
+Terminal=false
+Categories=Utility;Development;
+Keywords=ai;models;ollama;gguf;
+StartupNotify=true

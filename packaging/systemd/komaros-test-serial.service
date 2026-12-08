@@ -1,0 +1,15 @@
+[Unit]
+Description=KomarOS automated serial test console (live media only)
+Documentation=file:/usr/share/doc/komaros/TEST_REPORT.md
+ConditionKernelCommandLine=komaros.test=1
+After=multi-user.target
+Conflicts=serial-getty@ttyS0.service
+
+[Service]
+Type=simple
+ExecStart=-/sbin/agetty --autologin root --noclear ttyS0 115200 linux
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

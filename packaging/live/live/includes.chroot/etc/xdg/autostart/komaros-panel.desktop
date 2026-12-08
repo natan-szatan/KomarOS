@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Panel
+Comment=Open the local KomarOS panel
+Exec=komaros-control-center
+Icon=komaros
+Terminal=false
+X-GNOME-Autostart-enabled=true

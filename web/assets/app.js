@@ -63,7 +63,24 @@ const ICONS = {
 };
 
 function icon(name, cls = "nav-icon") {
+  const moduleIcons = {
+    models: "ai-models", agents: "agents", code: "code", tools: "terminal",
+    files: "storage", hardware: "hardware", security: "security", network: "network",
+    power: "power", settings: "settings", kali: "plugins", updates: "installer",
+  };
   const span = h("span", { class: cls, "aria-hidden": "true" });
+  if (moduleIcons[name]) {
+    span.append(h("img", {
+      class: "nav-icon-img",
+      src: `/branding/icons/modules/${moduleIcons[name]}/icon.svg`,
+      alt: "",
+      width: "18",
+      height: "18",
+      loading: "lazy",
+      decoding: "async",
+    }));
+    return span;
+  }
   span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ICONS.dashboard}</svg>`;
   return span;
 }

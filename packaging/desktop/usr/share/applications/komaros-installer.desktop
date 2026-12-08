@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Install KomarOS
+Name[pl]=Zainstaluj KomarOS
+Comment=Install KomarOS on a disk (destructive, requires confirmation)
+Comment[pl]=Zainstaluj KomarOS na dysku (operacja destrukcyjna, wymaga potwierdzenia)
+Exec=xfce4-terminal -e "sudo komaros-installer"
+Icon=komaros-installer
+Terminal=false
+Categories=System;
+Keywords=install;disk;komaros;
+StartupNotify=true

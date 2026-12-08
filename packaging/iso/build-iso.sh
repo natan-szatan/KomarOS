@@ -1,0 +1,154 @@
+﻿#!/usr/bin/env bash
+# Build the KomarOS Live and Installer ISOs with Debian live-build.
+#
+# Requirements (Debian 12 build host, root, network):
+#   live-build debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin
+#   mtools dosfstools rsync curl
+#
+# The Rust binaries and the KomarOS .deb must have been built for Linux first:
+#   cargo build --release
+#   packaging/debian/build-deb.sh
+#
+# Output:
+#   dist/iso/KomarOS-Live-x86_64.iso
+#   dist/iso/KomarOS-Installer-x86_64.iso
+#   dist/iso/SHA256SUMS, dist/iso/manifest.json, logs in build/iso/logs
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+VARIANTS="${VARIANTS:-live installer}"
+OUT="${OUT:-$ROOT/dist/iso}"
+BUILD="${BUILD:-$ROOT/build/iso}"
+VERSION="${VERSION:-$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$ROOT/Cargo.toml" | head -n1)}"
+DEB_DIR="${DEB_DIR:-$ROOT/dist/linux}"
+TEST_MODE="${KOMAROS_TEST_ISO:-0}"
+
+usage() {
+  cat <<EOF
+Usage: build-iso.sh [options]
+  --out DIR        output directory (default $OUT)
+  --build DIR      build directory (default $BUILD)
+  --variants "live installer"
+  --deb-dir DIR    directory with komaros_*.deb (default $DEB_DIR)
+  --test           add the serial root test entry (komaros.test=1) to GRUB
+  -h, --help
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --out) OUT="$2"; shift 2 ;;
+    --build) BUILD="$2"; shift 2 ;;
+    --variants) VARIANTS="$2"; shift 2 ;;
+    --deb-dir) DEB_DIR="$2"; shift 2 ;;
+    --test) TEST_MODE=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "unknown option $1" >&2; exit 2 ;;
+  esac
+done
+
+[[ $EUID -eq 0 ]] || { echo "error: run as root (live-build needs chroot and loop mounts)" >&2; exit 1; }
+for tool in lb debootstrap mksquashfs xorriso; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "error: missing $tool" >&2; exit 1; }
+done
+DEB=$(ls -1 "$DEB_DIR"/komaros_*.deb 2>/dev/null | head -n1 || true)
+[[ -n "$DEB" ]] || { echo "error: no komaros_*.deb in $DEB_DIR; run packaging/debian/build-deb.sh first" >&2; exit 1; }
+[[ -x "$ROOT/target/release/komarosd" ]] || { echo "error: target/release/komarosd missing" >&2; exit 1; }
+
+mkdir -p "$OUT" "$BUILD/logs"
+printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
+  [[ -n "$variant" ]] || continue
+  work="$BUILD/$variant"
+  echo "=== building $variant ==="
+  rm -rf "$work"
+  mkdir -p "$work"
+  cd "$work"
+
+  bootappend="boot=live components quiet splash console=tty0 console=ttyS0,115200n8"
+  if [[ "$TEST_MODE" == "1" ]]; then
+    bootappend="$bootappend komaros.test=1"
+  fi
+
+  lb config \
+    --mode debian \
+    --distribution bookworm \
+    --archive-areas "main contrib non-free non-free-firmware" \
+    --debian-installer false \
+    --bootappend-live "$bootappend" \
+    --iso-application "KomarOS ${variant}" \
+    --iso-publisher "KomarOS" \
+    --iso-volume "KOMAROS_$(echo "$variant" | tr '[:lower:]' '[:upper:]')" \
+    --memtest none \
+    --apt-recommends false \
+    --firmware-chroot true \
+    --bootloaders "grub-efi,syslinux" \
+    --initramfs live-boot \
+    2>&1 | tee "$BUILD/logs/$variant-lb-config.log"
+
+  # Overlay our configuration after lb config created the skeleton.
+  cp -a "$ROOT/packaging/live/common/." config/
+  if [[ -d "$ROOT/packaging/live/$variant" ]]; then
+    cp -a "$ROOT/packaging/live/$variant/." config/
+  fi
+
+  install -d config/includes.chroot/opt/komaros/packages
+  install -m 0644 "$DEB" config/includes.chroot/opt/komaros/packages/
+  install -d config/includes.chroot/usr/share/komaros
+  install -m 0644 "$ROOT/packaging/etc/komaros.toml" config/includes.chroot/usr/share/komaros/komaros.toml.default
+
+  # Calamares settings and branding.
+  install -d config/includes.chroot/etc/calamares
+  cp -a "$ROOT/packaging/calamares/settings.conf" config/includes.chroot/etc/calamares/
+  cp -a "$ROOT/packaging/calamares/modules" config/includes.chroot/etc/calamares/
+  cp -a "$ROOT/packaging/calamares/branding" config/includes.chroot/etc/calamares/
+  install -d config/includes.chroot/usr/lib/komaros
+  install -m 0755 "$ROOT/packaging/calamares/scripts/calamares-finalize.sh" \
+    config/includes.chroot/usr/lib/komaros/calamares-finalize.sh
+  # The finalize script expects the GRUB theme in /usr/share/komaros/grub-theme.
+  install -d config/includes.chroot/usr/share/komaros/grub-theme
+  install -m 0644 "$ROOT/packaging/grub/theme.txt" config/includes.chroot/usr/share/komaros/grub-theme/theme.txt
+  install -m 0644 "$ROOT/packaging/grub/background.png" config/includes.chroot/usr/share/komaros/grub-theme/background.png
+
+  # GRUB menu branding: replace the live-build splash/menu text where possible.
+  install -d config/includes.chroot/etc/default
+  if [[ -f config/includes.chroot/etc/default/grub ]]; then
+    sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="KomarOS"/' config/includes.chroot/etc/default/grub || true
+  fi
+
+  # live-build runs hooks after installing packages; add executable bit.
+  chmod 0755 config/hooks/live/*.hook.chroot 2>/dev/null || true
+
+  lb build 2>&1 | tee "$BUILD/logs/$variant-build.log"
+
+  iso=$(ls -1 ./*.iso 2>/dev/null | head -n1 || true)
+  [[ -n "$iso" ]] || { echo "error: live-build produced no ISO for $variant" >&2; exit 1; }
+  if [[ "$variant" == "live" ]]; then
+    name="KomarOS-Live-x86_64.iso"
+  else
+    name="KomarOS-Installer-x86_64.iso"
+  fi
+  mv "$iso" "$OUT/$name"
+  echo "built $OUT/$name ($(du -h "$OUT/$name" | cut -f1))"
+done
+
+( cd "$OUT" && sha256sum ./*.iso > SHA256SUMS )
+cat > "$OUT/manifest.json" <<EOF
+{
+  "product": "KomarOS",
+  "version": "$VERSION",
+  "base": "Debian 12 (bookworm)",
+  "architecture": "x86_64",
+  "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "images": [
+    "KomarOS-Live-x86_64.iso",
+    "KomarOS-Installer-x86_64.iso"
+  ],
+  "test_mode": "$TEST_MODE",
+  "build_logs": "$BUILD/logs"
+}
+EOF
+echo
+cat "$OUT/SHA256SUMS"
+echo "manifest: $OUT/manifest.json"
+
+

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Clean build-only state so it does not ship in the squashfs.
+set -eu
+
+apt-get clean
+rm -rf /var/lib/apt/lists/*
+rm -rf /var/cache/apt/archives/*.deb
+rm -rf /tmp/*
+rm -f /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null || true
+rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
+find /var/log -type f -exec truncate -s 0 {} \; 2>/dev/null || true

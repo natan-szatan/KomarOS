@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=KomarOS
+Description=KomarOS boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/komaros
+ScriptFile=/usr/share/plymouth/themes/komaros/komaros.script

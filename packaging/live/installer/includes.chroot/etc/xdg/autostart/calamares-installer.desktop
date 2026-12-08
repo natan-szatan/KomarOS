@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install KomarOS
+Comment=Install KomarOS on this computer
+Exec=sudo -E calamares
+Icon=komaros-installer
+Terminal=false
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Control Center
+Name[pl]=Centrum sterowania KomarOS
+Comment=Open the local KomarOS panel
+Comment[pl]=Otwórz lokalny panel KomarOS
+Exec=komaros-control-center
+Icon=komaros
+Terminal=false
+Categories=System;Settings;
+Keywords=komaros;panel;ai;control;
+StartupNotify=true
