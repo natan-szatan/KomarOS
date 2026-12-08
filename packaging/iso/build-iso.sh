@@ -77,6 +77,15 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
 
   # Valid live-build (bookworm) values: --debian-installer none|live|..., and
   # --bootloaders takes a space-separated list of syslinux,grub-pc,grub-efi.
+  # Some distributions ship an older live-build without --bootloaders; fall
+  # back to the configuration variable in that case.
+  bootloader_args=()
+  if lb config --help 2>&1 | grep -q -- '--bootloaders'; then
+    bootloader_args=(--bootloaders "syslinux grub-efi")
+  else
+    echo "live-build has no --bootloaders; setting LB_BOOTLOADERS in config/common"
+  fi
+
   lb config \
     --mode debian \
     --distribution bookworm \
@@ -87,9 +96,15 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
     --iso-publisher "KomarOS" \
     --iso-volume "KOMAROS_$(echo "$variant" | tr '[:lower:]' '[:upper:]')" \
     --memtest none \
-    --bootloaders "syslinux grub-efi" \
+    "${bootloader_args[@]}" \
     --initramfs live-boot \
     2>&1 | tee "$BUILD/logs/$variant-lb-config.log"
+
+  if [ ${#bootloader_args[@]} -eq 0 ]; then
+    if ! grep -q '^LB_BOOTLOADERS=' config/common 2>/dev/null; then
+      printf '\nLB_BOOTLOADERS="syslinux grub-efi"\n' >> config/common
+    fi
+  fi
 
   # Overlay our configuration after lb config created the skeleton.
   cp -a "$ROOT/packaging/live/common/." config/
