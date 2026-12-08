@@ -23,6 +23,9 @@ apt-get install -y --no-install-recommends \
 }
 
 log "creating live user"
+# Live-only account: username and password are both "KomarOS". It never reaches
+# an installed system (calamares-finalize removes it).
+LIVE_USER="KomarOS"
 printf 'komaros\n' > /etc/hostname
 if grep -q '^127\.0\.1\.1' /etc/hosts 2>/dev/null; then
     sed -i 's/^127\.0\.1\.1.*/127.0.1.1\tkomaros/' /etc/hosts
@@ -32,13 +35,13 @@ fi
 if ! getent group autologin >/dev/null 2>&1; then
     addgroup --system autologin
 fi
-if ! id live >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -G sudo,autologin live
-    echo 'live:live' | chpasswd
-    echo 'live ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/90-komaros-live
+if ! id "$LIVE_USER" >/dev/null 2>&1; then
+    useradd -m -s /bin/bash -G sudo,autologin "$LIVE_USER"
+    echo "$LIVE_USER:$LIVE_USER" | chpasswd
+    echo "$LIVE_USER ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-komaros-live
     chmod 0440 /etc/sudoers.d/90-komaros-live
 else
-    usermod -aG sudo,autologin live
+    usermod -aG sudo,autologin "$LIVE_USER"
 fi
 
 install -d -o komaros -g komaros -m 0750 /var/lib/komaros /var/log/komaros
@@ -83,7 +86,7 @@ chmod 0644 /usr/share/applications/komaros-installer.desktop
 install -d -m 0755 /etc/lightdm/lightdm.conf.d
 cat > /etc/lightdm/lightdm.conf.d/50-komaros-live.conf <<CONF
 [Seat:*]
-autologin-user=live
+autologin-user=KomarOS
 autologin-user-timeout=0
 user-session=xfce
 CONF
@@ -109,21 +112,21 @@ rm -rf /var/lib/komaros/* 2>/dev/null || true
 install -d -o komaros -g komaros -m 0750 /var/lib/komaros
 
 # Desktop icons for the live user.
-install -d -o live -g live -m 0755 /home/live/Desktop
+install -d -o "$LIVE_USER" -g "$LIVE_USER" -m 0755 "/home/$LIVE_USER/Desktop"
 for entry in komaros-control-center komaros-installer komaros-terminal komaros-hardware; do
     if [ -f "/usr/share/applications/$entry.desktop" ]; then
-        cp "/usr/share/applications/$entry.desktop" "/home/live/Desktop/$entry.desktop"
-        chown live:live "/home/live/Desktop/$entry.desktop"
-        chmod 0755 "/home/live/Desktop/$entry.desktop"
+        cp "/usr/share/applications/$entry.desktop" "/home/$LIVE_USER/Desktop/$entry.desktop"
+        chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/Desktop/$entry.desktop"
+        chmod 0755 "/home/$LIVE_USER/Desktop/$entry.desktop"
     fi
 done
 
 # XFCE wallpaper for the live user (the skel copy covers newly created users).
 if [ -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml ]; then
-    install -d -o live -g live -m 0755 /home/live/.config/xfce4/xfconf/xfce-perchannel-xml
+    install -d -o "$LIVE_USER" -g "$LIVE_USER" -m 0755 "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml"
     cp /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml \
-        /home/live/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
-    chown -R live:live /home/live/.config
+        "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+    chown -R "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.config"
 fi
 
 log "live configuration complete"

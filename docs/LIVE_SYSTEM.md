@@ -19,7 +19,9 @@ daemon, panel, CLI and installer.
 - The root filesystem is copied to a RAM-backed overlay; the internal disks are
   never mounted read-write automatically.
 - `/var/lib/komaros` is ephemeral unless a persistence partition is configured.
-- The live user is `live` (passwordless sudo) and is auto-logged into XFCE.
+- The live user is `KomarOS` with password `KomarOS` (passwordless sudo) and is
+  auto-logged into XFCE. This account exists only on live media; the installer
+  removes it from the target system.
 - `komaros.service` runs as the unprivileged `komaros` user and starts the panel
   on `127.0.0.1:8080`.
 - First-boot setup is masked in the live session; it belongs to installed
