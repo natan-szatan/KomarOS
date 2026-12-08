@@ -88,7 +88,7 @@ check_interval_hours = 24
 keep_backups = 3
 # Base64 Ed25519 public key that signs update-manifest.json. Empty means signed
 # GitHub updates are refused (there is no "ignore signature" switch).
-public_key = ""
+public_key = "wVKvKa/N1VjI/WLNw9zLRDpW1KzJIP29OlNoi1hfjm4="
 
 [[ai.backends]]
 id = "ollama"
