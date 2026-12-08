@@ -1,0 +1,54 @@
+#!/bin/sh
+# Brand the ISO boot menus and make them boot without a key press.
+#
+# Runs as a binary-stage hook (host side, after live-build has assembled
+# binary/). It edits the generated GRUB configuration and copies the KomarOS
+# artwork over the default Debian splash, so the ISO does not ship upstream
+# branding.
+set -eu
+
+log() { printf '[komaros-iso] %s\n' "$*"; }
+
+GRUB="binary/boot/grub"
+THEME_SRC="config/includes.chroot/usr/share/komaros/grub-theme/background.png"
+
+if [ ! -d "$GRUB" ]; then
+    log "no GRUB directory in this image, nothing to brand"
+    exit 0
+fi
+
+# 1. Boot automatically after 10 seconds instead of waiting forever.
+if [ -f "$GRUB/config.cfg" ]; then
+    if ! grep -q '^set timeout=' "$GRUB/config.cfg"; then
+        printf '\nset timeout=10\n' >> "$GRUB/config.cfg"
+    else
+        sed -i 's/^set timeout=.*/set timeout=10/' "$GRUB/config.cfg"
+    fi
+    sed -i 's/^set default=.*/set default=0/' "$GRUB/config.cfg" 2>/dev/null || true
+fi
+
+# 2. Menu titles.
+if [ -f "$GRUB/grub.cfg" ]; then
+    sed -i 's/Live system (amd64 fail-safe mode)/KomarOS Live (safe graphics)/g' "$GRUB/grub.cfg"
+    sed -i 's/Live system (amd64)/KomarOS Live/g' "$GRUB/grub.cfg"
+    sed -i 's/Utilities\.\.\./KomarOS utilities/g' "$GRUB/grub.cfg"
+fi
+
+# 3. Theme title and background.
+if [ -f "$GRUB/live-theme/theme.txt" ]; then
+    sed -i 's/^title-text:.*/title-text: "KomarOS 0.1.0"/' "$GRUB/live-theme/theme.txt"
+    sed -i 's/^title-color:.*/title-color: "#F4F7FA"/' "$GRUB/live-theme/theme.txt"
+fi
+
+if [ -f "$THEME_SRC" ]; then
+    install -m 0644 "$THEME_SRC" "$GRUB/splash.png"
+    install -m 0644 "$THEME_SRC" "binary/isolinux/splash.png" 2>/dev/null || true
+    if [ -f "$GRUB/live-theme/theme.txt" ]; then
+        sed -i 's#^desktop-image:.*#desktop-image: "../splash.png"#' "$GRUB/live-theme/theme.txt"
+    fi
+    log "KomarOS boot artwork installed"
+else
+    log "warning: boot artwork not found at $THEME_SRC"
+fi
+
+log "boot menus branded, timeout 10s"
