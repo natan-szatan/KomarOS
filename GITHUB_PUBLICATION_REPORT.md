@@ -1,0 +1,140 @@
+# GitHub publication report
+
+Date: 2026-12-08. Repository: <https://github.com/natan-szatan/KomarOS>.
+
+## Repository
+
+| Field | Value |
+| --- | --- |
+| Owner | `natan-szatan` (id 140046830) |
+| Visibility | public |
+| Default branch | `main` |
+| First published commit | `98c3f4b` (style: cargo fmt) |
+| Repository size | ~4 MB of git history, 304 tracked files |
+| License | MIT (`LICENSE`, detected by GitHub) |
+
+## Secret and privacy audit
+
+| Check | Result |
+| --- | --- |
+| GitHub tokens (`ghp_`, `github_pat_`) | none |
+| AWS keys (`AKIA…`) | none |
+| Private keys (`BEGIN … PRIVATE KEY`) | none |
+| `.env` / `.env.local` | none tracked, ignored |
+| Password or API-key assignments | none |
+| Emails in commits | only `komaros@localhost` (project identity), no personal address |
+| Windows user paths (`C:\Users\…`) | none |
+| Private IPs | only documentation examples (`192.168.1.10`, `10.0.0.5`) in tool examples |
+| Binaries in history | none (no ISO, qcow2, deb or bundle) |
+| Audit scope | 304 tracked files at HEAD, 532 blobs across all history |
+
+The `email` hits are false positives: the pattern matched systemd unit names
+such as `serial-getty@ttyS0.service`. No secret value was printed during the
+audit and none is reproduced here.
+
+`dist/`, `target/`, `build/`, `logs` and local database files are ignored by
+`.gitignore`; `.gitattributes` forces LF for every file that runs on Linux.
+
+## Published content
+
+- full Rust workspace (10 crates),
+- web panel (`web/`),
+- branding assets (`assets/branding`, 63 validated files),
+- Debian packaging, live-build, Calamares, Plymouth, GRUB, systemd units,
+  desktop integration (`packaging/`),
+- build and QEMU test scripts (`scripts/`),
+- documentation (`docs/`, 35 files),
+- CI and release workflows (`.github/workflows/`),
+- project meta files: `README.md`, `LICENSE`, `CHANGELOG.md`, `SECURITY.md`,
+  `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTORS.md`.
+
+## CI
+
+`ci.yml` runs on push and pull request to `main`:
+
+- `cargo fmt --check`, `cargo clippy`, `cargo test --workspace --locked` on
+  Ubuntu and Windows,
+- release build and binary verification on Ubuntu,
+- gitleaks secret scan (full history),
+- repository structure check.
+
+Runs observed:
+
+| Branch | Commit | Status |
+| --- | --- | --- |
+| `main` | `98c3f4b` | success |
+| `docs/contributors` | `7a0046f` | success |
+| `main` | `662f06c` | success |
+| `docs/changelog-contributors` | `c152026` | success |
+
+`release.yml` runs on `v*` tags: builds both `.deb` packages, the AppImage, both
+ISOs, validates them, signs `update-manifest.json` with `UPDATE_SIGNING_KEY` and
+publishes a GitHub Release. It has not been triggered because no release tag has
+been pushed yet: the ISO images are still being validated in the build VM.
+
+## Branch protection
+
+Rule for `main`:
+
+- require a pull request before merging,
+- require status checks to pass (checks list will be populated after the first
+  completed PR run),
+- require the branch to be up to date,
+- administrators cannot bypass.
+
+Pull requests #1 and #2 were used to introduce documentation under this rule.
+
+## Updater
+
+Implemented in `crates/komaros-sys/src/updates.rs`:
+
+- `check_github` (GitHub Releases API, `Accept`/API version headers, ETag and
+  304 handling, rate-limit and HTTP error reporting),
+- signed `update-manifest.json` with Ed25519 verification (`ring`), unsigned
+  releases refused,
+- `download_verified` (SHA-256), `apply_deb` (backup, `apt-get`, service
+  restart, `/healthz` check, automatic restore), `rollback`,
+- CLI `komaros update --check/--download/--apply/--rollback`,
+- server `/system/updates` reports `signature_verified`.
+
+Tests: 6 integration tests against a local mock HTTP server (channels,
+signature roundtrip and tampering, manifest validation, 429, unsigned release),
+plus the existing suite (219 tests passed in the Linux VM).
+
+**Not yet enabled:** no signing key has been generated and no
+`UPDATE_SIGNING_KEY` secret exists. Until the maintainer adds it and sets
+`updates.public_key`, the `github` source correctly refuses to install
+anything, by design.
+
+## Required actions by the maintainer
+
+1. Generate the release key locally:
+   `python scripts/release/update-sign.py keygen --out keys/`
+   and add the private PEM as the `UPDATE_SIGNING_KEY` GitHub secret. Put the
+   printed public key into `[updates] public_key`.
+2. Merge PR #2 with "Squash and merge" so the contributor list reflects the
+   account (GitHub ignores merge commits there).
+3. Push a `v*` tag only after the ISO and installation tests pass; the release
+   workflow then publishes the artifacts and the signed manifest.
+4. Optional: create a machine account for the AI agent and add it as a
+   collaborator if it should appear in GitHub's contributor list; the agent
+   cannot create or authenticate an account itself.
+
+## Not done / blocked
+
+| Item | Status | Reason |
+| --- | --- | --- |
+| GitHub Release with artifacts | BLOCKED | ISO validation and installation test still running |
+| `UPDATE_SIGNING_KEY` secret | BLOCKED | requires the maintainer (private key must not leave their machine) |
+| Contributor list entry for the agent | NOT POSSIBLE | GitHub lists accounts only; the agent has none |
+| Branch protection status checks | PARTIAL | rule exists, check list populates after the first PR run |
+| Discussions | disabled | not enabled to avoid unused features |
+
+## Verification of the published repository
+
+- README renders with the horizontal logo (2400×640, served from
+  `assets/branding/logo/komaros-horizontal.png`).
+- License, Code of Conduct, Contributing and Security policy are detected and
+  linked in the repository sidebar.
+- Workflows are listed under Actions and completed successfully.
+- No private data was found in the published tree or history.
