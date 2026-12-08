@@ -73,7 +73,7 @@ and why.
 
 - Debian 12 (bookworm) and derivatives — packages, Live ISO, installer.
 - Windows 10/11 x86_64 — development and application use.
-- macOS — application build, hardware detection is limited to `system_profiler`.
+
 
 Secure Boot is not supported: the shipped kernel and modules are unsigned.
 
