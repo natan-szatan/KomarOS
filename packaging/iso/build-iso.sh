@@ -86,19 +86,30 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
     echo "live-build has no --bootloaders; setting LB_BOOTLOADERS in config/common"
   fi
 
-  lb config \
-    --mode debian \
-    --distribution bookworm \
-    --archive-areas "main contrib non-free non-free-firmware" \
-    --debian-installer none \
-    --bootappend-live "$bootappend" \
-    --iso-application "KomarOS ${variant}" \
-    --iso-publisher "KomarOS" \
-    --iso-volume "KOMAROS_$(echo "$variant" | tr '[:lower:]' '[:upper:]')" \
-    --memtest none \
-    "${bootloader_args[@]}" \
-    --initramfs live-boot \
-    2>&1 | tee "$BUILD/logs/$variant-lb-config.log"
+  lb_args=(
+    --mode debian
+    --distribution bookworm
+    --archive-areas "main contrib non-free non-free-firmware"
+    --debian-installer none
+    --bootappend-live "$bootappend"
+    --iso-application "KomarOS ${variant}"
+    --iso-publisher "KomarOS"
+    --iso-volume "KOMAROS_$(echo "$variant" | tr '[:lower:]' '[:upper:]')"
+    --memtest none
+    "${bootloader_args[@]}"
+    --initramfs live-boot
+  )
+  # shellcheck disable=SC2086
+  lb config "${lb_args[@]}" 2>&1 | tee "$BUILD/logs/$variant-lb-config.log"
+
+  # Older live-build releases (for example the one on Ubuntu runners) generate
+  # the retired "bookworm/updates" security suite, which no longer has a Release
+  # file and aborts debootstrap. Disable that archive there.
+  if grep -rq 'bookworm/updates' config/ 2>/dev/null; then
+    echo "live-build generated the retired bookworm/updates suite; disabling security archive"
+    lb config "${lb_args[@]}" --security false \
+      2>&1 | tee -a "$BUILD/logs/$variant-lb-config.log"
+  fi
 
   if [ ${#bootloader_args[@]} -eq 0 ]; then
     if ! grep -q '^LB_BOOTLOADERS=' config/common 2>/dev/null; then
@@ -110,13 +121,6 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
   cp -a "$ROOT/packaging/live/common/." config/
   if [[ -d "$ROOT/packaging/live/$variant" ]]; then
     cp -a "$ROOT/packaging/live/$variant/." config/
-  fi
-
-  # Older live-build releases (for example the one on Ubuntu runners) write the
-  # retired "bookworm/updates" security suite, which no longer has a Release
-  # file. Point it at the current name.
-  if [[ -d config/archives ]]; then
-    sed -i 's#bookworm/updates#bookworm-security#g' config/archives/*.list.chroot 2>/dev/null || true
   fi
 
   install -d config/includes.chroot/opt/komaros/packages
