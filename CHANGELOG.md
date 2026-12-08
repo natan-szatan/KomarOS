@@ -10,6 +10,8 @@ semantic versioning once a stable release exists.
 
 - Linux distribution pipeline: Debian 12 live-build images (`Live` and
   `Installer`), Calamares configuration and branding, Plymouth and GRUB themes.
+- `CONTRIBUTORS.md`, which records the maintainer and the AI pair engineer that
+  worked on the distribution pipeline under the maintainer's direction.
 - Debian packages: `komaros` (daemon, CLI, panel, services) and
   `komaros-installer` (full-system installer), plus an AppImage build path.
 - GitHub Releases update source with Ed25519-signed `update-manifest.json`,
