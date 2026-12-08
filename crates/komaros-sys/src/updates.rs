@@ -54,7 +54,10 @@ impl UpdateFeed {
                 "update manifest has no package URL".into(),
             ));
         }
-        for (label, value) in [("sha256", &self.sha256), ("appimage_sha256", &self.appimage_sha256)] {
+        for (label, value) in [
+            ("sha256", &self.sha256),
+            ("appimage_sha256", &self.appimage_sha256),
+        ] {
             if value.is_empty() {
                 continue;
             }
@@ -386,7 +389,10 @@ fn http_client(timeout: Duration) -> Result<reqwest::blocking::Client> {
 fn fetch_bytes(client: &reqwest::blocking::Client, url: &str) -> Result<Vec<u8>> {
     let resp = client
         .get(url)
-        .header("User-Agent", format!("KomarOS-updater/{}", komaros_core::VERSION))
+        .header(
+            "User-Agent",
+            format!("KomarOS-updater/{}", komaros_core::VERSION),
+        )
         .send()
         .map_err(|e| KomarError::Backend(format!("update download: {e}")))?;
     if !resp.status().is_success() {
@@ -437,7 +443,10 @@ pub fn check_github(
         .get(&url)
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
-        .header("User-Agent", format!("KomarOS-updater/{}", komaros_core::VERSION));
+        .header(
+            "User-Agent",
+            format!("KomarOS-updater/{}", komaros_core::VERSION),
+        );
     if let Some(tag) = etag.filter(|t| !t.trim().is_empty()) {
         request = request.header("If-None-Match", tag);
     }
@@ -633,7 +642,10 @@ pub fn download_verified(paths: &AppPaths, info: &UpdateInfo) -> Result<Download
     let client = http_client(Duration::from_secs(900))?;
     let mut resp = client
         .get(&info.download_url)
-        .header("User-Agent", format!("KomarOS-updater/{}", komaros_core::VERSION))
+        .header(
+            "User-Agent",
+            format!("KomarOS-updater/{}", komaros_core::VERSION),
+        )
         .send()
         .map_err(|e| KomarError::Backend(format!("update download: {e}")))?;
     if !resp.status().is_success() {

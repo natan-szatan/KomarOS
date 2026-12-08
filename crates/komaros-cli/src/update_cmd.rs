@@ -58,7 +58,10 @@ pub fn check(paths: &AppPaths) -> Result<(), String> {
         if !info.notes.is_empty() {
             println!("{}", info.notes);
         }
-        println!("signature verified: {}", if result.signed { "yes" } else { "no" });
+        println!(
+            "signature verified: {}",
+            if result.signed { "yes" } else { "no" }
+        );
     } else {
         println!(
             "no newer version (current {}, channel {})",
@@ -84,9 +87,15 @@ pub fn download(paths: &AppPaths) -> Result<(), String> {
         available: true,
         channel: state["channel"].as_str().unwrap_or_default().to_string(),
         notes: state["notes"].as_str().unwrap_or_default().to_string(),
-        download_url: state["download_url"].as_str().unwrap_or_default().to_string(),
+        download_url: state["download_url"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string(),
         sha256: state["sha256"].as_str().unwrap_or_default().to_string(),
-        checked_from: state["checked_from"].as_str().unwrap_or_default().to_string(),
+        checked_from: state["checked_from"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string(),
     };
     let downloaded = updates::download_verified(paths, &info).map_err(|e| e.to_string())?;
     let record = serde_json::json!({

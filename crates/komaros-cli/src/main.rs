@@ -1,4 +1,4 @@
-﻿use std::collections::HashMap;
+use std::collections::HashMap;
 
 use komaros_core::config::Config;
 use komaros_core::paths::AppPaths;
@@ -1120,4 +1120,3 @@ mod tests {
         assert_eq!(urlencode("safe-name_1.2~3"), "safe-name_1.2~3");
     }
 }
-

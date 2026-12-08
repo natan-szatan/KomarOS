@@ -11,11 +11,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
-use ring::signature::KeyPair;
 use komaros_sys::updates::{
     channel_accepts, check_github, release_version, select_release, verify_ed25519, GhRelease,
     UpdateFeed,
 };
+use ring::signature::KeyPair;
 
 const B64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
 static ENV_LOCK: Mutex<()> = Mutex::new(());
@@ -184,7 +184,10 @@ fn github_check_verifies_the_signed_manifest() {
     assert!(check.info.available);
     assert_eq!(check.info.latest, "0.2.0");
     assert_eq!(check.info.notes, "faster");
-    assert!(check.signed, "signed manifest must report signature_verified");
+    assert!(
+        check.signed,
+        "signed manifest must report signature_verified"
+    );
     assert_eq!(check.etag.as_deref(), Some("\"etag-1\""));
     assert_eq!(check.info.sha256, "b".repeat(64));
 }
@@ -193,7 +196,11 @@ fn github_check_verifies_the_signed_manifest() {
 fn github_rate_limit_is_reported() {
     let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (listener, base) = listener_and_base();
-    let handle = serve(listener, |_| (429, b"{\"message\":\"rate limited\"}".to_vec()), 1);
+    let handle = serve(
+        listener,
+        |_| (429, b"{\"message\":\"rate limited\"}".to_vec()),
+        1,
+    );
     std::env::set_var("KOMAROS_GITHUB_API", &base);
     let error = check_github("0.1.0", "owner", "KomarOS", "stable", "key", None).unwrap_err();
     std::env::remove_var("KOMAROS_GITHUB_API");

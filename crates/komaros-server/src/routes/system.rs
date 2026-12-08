@@ -394,10 +394,11 @@ pub async fn updates_get(state: State<SharedState>) -> ApiResult<Json<serde_json
     let update_config = config.updates.clone();
     // The feed check uses a blocking HTTP client, so it must not run on an
     // async worker (dropping its runtime there aborts the request).
-    let result =
-        tokio::task::spawn_blocking(move || updates::check_with_config(komaros_core::VERSION, &update_config))
-            .await
-            .map_err(|e| ApiError(KomarError::Internal(format!("update task: {e}"))))??;
+    let result = tokio::task::spawn_blocking(move || {
+        updates::check_with_config(komaros_core::VERSION, &update_config)
+    })
+    .await
+    .map_err(|e| ApiError(KomarError::Internal(format!("update task: {e}"))))??;
     let info = result.info.clone();
     let info_json = serde_json::to_value(&info)?;
     Ok(Json(json!({
@@ -416,10 +417,11 @@ pub async fn updates_get(state: State<SharedState>) -> ApiResult<Json<serde_json
 pub async fn updates_check(state: State<SharedState>) -> ApiResult<Json<serde_json::Value>> {
     let config = state.config_snapshot();
     let update_config = config.updates.clone();
-    let result =
-        tokio::task::spawn_blocking(move || updates::check_with_config(komaros_core::VERSION, &update_config))
-            .await
-            .map_err(|e| ApiError(KomarError::Internal(format!("update task: {e}"))))??;
+    let result = tokio::task::spawn_blocking(move || {
+        updates::check_with_config(komaros_core::VERSION, &update_config)
+    })
+    .await
+    .map_err(|e| ApiError(KomarError::Internal(format!("update task: {e}"))))??;
     let info = result.info.clone();
     let info_json = serde_json::to_value(&info)?;
     Ok(Json(json!({
@@ -588,5 +590,3 @@ fn _assert_arc_send_sync(state: &Arc<crate::state::AppState>) {
     fn assert_send_sync<T: Send + Sync>(_: &T) {}
     assert_send_sync(state);
 }
-
-
