@@ -258,6 +258,10 @@ if [[ "$APPIMAGE" -eq 1 ]]; then
     install -m 0644 "$ROOT/packaging/desktop/usr/share/applications/komaros-installer.desktop" \
       "$APP/komaros-installer.desktop"
     install -m 0644 "$ROOT/assets/branding/icons/app/256.png" "$APP/komaros.png"
+    # appimagetool matches the icon name to Icon= in the desktop file and wants
+    # a .DirIcon; both must exist or the bundle is not desktop-integratable.
+    install -m 0644 "$ROOT/assets/branding/icons/app/256.png" "$APP/komaros-installer.png"
+    install -m 0644 "$ROOT/assets/branding/icons/app/256.png" "$APP/.DirIcon"
     cat > "$APP/AppRun" <<'APPRUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
@@ -270,11 +274,15 @@ exec "$HERE/usr/bin/komaros-installer" "$@"
 APPRUN
     chmod 0755 "$APP/AppRun" "$APP/komaros-installer.desktop"
     TOOL="appimagetool"
+    RUNTIME_ARG=()
     if ! command -v appimagetool >/dev/null 2>&1; then
       TOOL="$ROOT/tools/appimagetool-x86_64.AppImage"
       export APPIMAGE_EXTRACT_AND_RUN=1
     fi
-    ARCH=x86_64 "$TOOL" "$APP" "$OUT/komaros-installer-x86_64.AppImage" || \
+    if [ -f "$ROOT/tools/appimage-runtime" ]; then
+      RUNTIME_ARG=(--runtime-file "$ROOT/tools/appimage-runtime")
+    fi
+    ARCH=x86_64 "$TOOL" "${RUNTIME_ARG[@]}" "$APP" "$OUT/komaros-installer-x86_64.AppImage" || \
       echo "warning: AppImage build failed; the .deb packages are still valid" >&2
   else
     echo "appimagetool not found; skipping AppImage (install it or set PATH)" >&2
