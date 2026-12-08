@@ -82,7 +82,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y live-build debootstrap squashfs-tools xorriso \
             grub-pc-bin grub-efi-amd64-bin grub2-common mtools dosfstools rsync \
-            build-essential pkg-config libssl-dev dpkg-dev fakeroot file
+            build-essential pkg-config libssl-dev dpkg-dev fakeroot file curl
+      - name: Use Debian 12 live-build
+        # Ubuntu ships a newer live-build whose archive handling does not work
+        # for bookworm (wrong Contents URL, retired security suite).
+        run: |
+          curl -fsSL -o /tmp/live-build.deb \
+            https://deb.debian.org/debian/pool/main/l/live-build/live-build_20230502_all.deb
+          sudo dpkg -i /tmp/live-build.deb || sudo apt-get -f install -y
+          lb --version
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build binaries and packages
