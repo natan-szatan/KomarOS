@@ -82,7 +82,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y live-build debootstrap squashfs-tools xorriso \
             grub-pc-bin grub-efi-amd64-bin grub2-common mtools dosfstools rsync \
-            build-essential pkg-config libssl-dev dpkg-dev fakeroot file curl
+            build-essential pkg-config libssl-dev dpkg-dev fakeroot file curl \
+            debian-archive-keyring
       - name: Use Debian 12 live-build
         # Ubuntu ships a newer live-build whose archive handling does not work
         # for bookworm (wrong Contents URL, retired security suite).
