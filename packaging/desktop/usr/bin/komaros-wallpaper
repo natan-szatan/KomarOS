@@ -1,0 +1,32 @@
+#!/bin/sh
+# Set the KomarOS wallpaper on every XFCE monitor.
+#
+# XFCE names backdrop properties after the real output (monitorVirtual-1,
+# monitorHDMI-1, monitor0, ...), so a static XML file cannot cover every
+# machine. This runs at session start and rewrites the last-image property of
+# each monitor that xfdesktop created.
+set -eu
+
+WALLPAPER="/usr/share/backgrounds/komaros/wallpaper-default.png"
+[ -f "$WALLPAPER" ] || exit 0
+command -v xfconf-query >/dev/null 2>&1 || exit 0
+
+props=""
+i=0
+while [ "$i" -lt 40 ]; do
+    props="$(xfconf-query -c xfce4-desktop -l 2>/dev/null \
+        | grep -E '/backdrop/.*/workspace0/last-image$' || true)"
+    [ -n "$props" ] && break
+    i=$((i + 1))
+    sleep 0.5
+done
+
+[ -n "$props" ] || exit 0
+
+for prop in $props; do
+    xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER" 2>/dev/null || true
+    style_prop="${prop%last-image}image-style"
+    xfconf-query -c xfce4-desktop -p "$style_prop" -s 5 2>/dev/null || true
+done
+
+exit 0

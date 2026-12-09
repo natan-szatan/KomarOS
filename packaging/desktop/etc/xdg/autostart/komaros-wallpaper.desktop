@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Wallpaper
+Comment=Apply the KomarOS wallpaper to the current XFCE session
+Exec=/usr/bin/komaros-wallpaper
+Terminal=false
+NoDisplay=true
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
