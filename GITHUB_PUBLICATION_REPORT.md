@@ -138,3 +138,34 @@ anything, by design.
   linked in the repository sidebar.
 - Workflows are listed under Actions and completed successfully.
 - No private data was found in the published tree or history.
+
+## Final status (2026-12-09)
+
+- **Release:** `v0.1.0` is published as a **pre-release** at
+  <https://github.com/natan-szatan/KomarOS/releases/tag/v0.1.0> with both ISOs,
+  both `.deb` packages, the AppImage, `SHA256SUMS`, `update-manifest.json` and
+  its Ed25519 signature.
+- **Contributors:** GitHub lists `natan-szatan` (18 contributions). The AI agent
+  cannot appear there: GitHub only lists accounts and the agent has none; it is
+  credited in `CONTRIBUTORS.md`.
+- **Update signing:** `UPDATE_SIGNING_KEY` is configured in GitHub Secrets; the
+  matching public key is embedded in `packaging/etc/komaros.toml`. The private
+  key exists only outside the repository (`C:\komaros-build\keys`, not tracked).
+- **Branch protection:** `main` requires a pull request, the five CI checks,
+  an up-to-date branch, and forbids bypassing.
+- **Live ISO:** verified booting under UEFI in QEMU: branded GRUB with a
+  10-second timeout, hostname `komaros`, KomarOS login screen, Live account
+  `KomarOS`/`KomarOS`.
+- **Installer ISO:** Calamares starts with KomarOS branding, shows only
+  `/dev/vda`, preselects no partitioning mode and copies the system; the
+  graphical session ends during unpackfs in the TCG test environment, so the
+  post-copy modules and the installed boot are **not verified** for this build.
+- **Known cosmetic issue:** the live XFCE wallpaper falls back to the Debian
+  default; the login screen, installer and packaged assets use KomarOS artwork.
+
+## Remaining work before marking the release stable
+
+1. Complete a Calamares installation on hardware or a KVM-enabled host and boot
+   the installed disk; verify `komaros doctor`, the panel and first boot.
+2. Fix the live XFCE wallpaper fallback.
+3. Then edit the release and clear the pre-release flag.
