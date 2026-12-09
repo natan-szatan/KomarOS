@@ -30,3 +30,8 @@ style:
     sidebarText:          "#F4F7FA"
     sidebarTextSelect:    "#090B10"
     sidebarTextHighlight: "#42D9A5"
+
+# This Calamares version requires the key to exist; a single image is a valid
+# slideshow and keeps the installer on the KomarOS artwork.
+slideshow:
+    - "komaros-background.png"
