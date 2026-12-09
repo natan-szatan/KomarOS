@@ -944,7 +944,7 @@ dependencies = [
 
 [[package]]
 name = "komaros-agents"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -967,7 +967,7 @@ dependencies = [
 
 [[package]]
 name = "komaros-ai"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -988,7 +988,7 @@ dependencies = [
 
 [[package]]
 name = "komaros-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1009,7 +1009,7 @@ dependencies = [
 
 [[package]]
 name = "komaros-code"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "hex",
@@ -1028,7 +1028,7 @@ dependencies = [
 
 [[package]]
 name = "komaros-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1051,7 +1051,7 @@ dependencies = [
 
 [[package]]
 name = "komaros-installer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1065,7 +1065,7 @@ dependencies = [
 
 [[package]]
 name = "komaros-server"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -1095,7 +1095,7 @@ dependencies = [
 
 [[package]]
 name = "komaros-store"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "hex",
@@ -1111,7 +1111,7 @@ dependencies = [
 
 [[package]]
 name = "komaros-sys"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1132,7 +1132,7 @@ dependencies = [
 
 [[package]]
 name = "komaros-tools"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "futures-util",

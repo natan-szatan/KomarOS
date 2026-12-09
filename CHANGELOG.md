@@ -4,6 +4,16 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.1.1] - 2026-12-09
+
+### Fixed
+
+- The LightDM login window is centred. The greeter expects `position = x y`
+  (percentages); the previous `center` value failed to parse and the window was
+  placed in the top-left corner.
+- The XFCE wallpaper is applied on every monitor by a session-start helper
+  (`komaros-wallpaper`), so the live desktop uses the KomarOS artwork.
+
 ## [Unreleased]
 
 ### Added
