@@ -142,7 +142,7 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
   fi
 
   # live-build runs hooks after installing packages; add executable bit.
-  chmod 0755 config/hooks/live/*.hook.chroot 2>/dev/null || true
+  chmod 0755 config/hooks/live/*.hook.chroot config/hooks/live/*.hook.binary 2>/dev/null || true
 
   lb build 2>&1 | tee "$BUILD/logs/$variant-build.log"
 
