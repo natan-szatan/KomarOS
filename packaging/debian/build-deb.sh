@@ -74,6 +74,12 @@ stage_common() {
   install -m 0755 "$ROOT/packaging/calamares/scripts/calamares-finalize.sh" "$root/usr/lib/komaros/calamares-finalize.sh"
   install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-open-panel" "$root/usr/bin/komaros-open-panel"
   install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-control-center" "$root/usr/bin/komaros-control-center"
+  # XFCE names monitors after the real output, so the wallpaper is applied at
+  # session start instead of relying on a static xfconf file.
+  install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-wallpaper" "$root/usr/bin/komaros-wallpaper"
+  install -d "$root/etc/xdg/autostart"
+  install -m 0644 "$ROOT/packaging/desktop/etc/xdg/autostart/komaros-wallpaper.desktop" \
+    "$root/etc/xdg/autostart/komaros-wallpaper.desktop"
   cp -a "$ROOT/packaging/desktop/usr/share/applications/." "$root/usr/share/applications/" 2>/dev/null || {
     install -d "$root/usr/share/applications"
     cp -a "$ROOT/packaging/desktop/usr/share/applications/." "$root/usr/share/applications/"
