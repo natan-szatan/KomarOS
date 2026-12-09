@@ -1,21 +1,25 @@
 #!/bin/sh
 # Brand the ISO boot menus and make them boot without a key press.
 #
-# Runs as a binary-stage hook (host side, after live-build has assembled
-# binary/). It edits the generated GRUB configuration and copies the KomarOS
-# artwork over the default Debian splash, so the ISO does not ship upstream
-# branding.
+# live-build runs this from inside the binary/ directory (config/hooks/live/
+# *.hook.binary), after the bootloader files exist. It edits the generated GRUB
+# configuration and copies the KomarOS artwork over the default Debian splash.
 set -eu
 
 log() { printf '[komaros-iso] %s\n' "$*"; }
-
-GRUB="binary/boot/grub"
-THEME_SRC="config/includes.chroot/usr/share/komaros/grub-theme/background.png"
-
-if [ ! -d "$GRUB" ]; then
-    log "no GRUB directory in this image, nothing to brand"
+# The hook is executed from the binary directory; normalise regardless of the
+# caller's working directory.
+if [ -d boot/grub ]; then
+    :
+elif [ -d binary/boot/grub ]; then
+    cd binary
+else
+    log "no boot/grub directory; nothing to brand"
     exit 0
 fi
+
+GRUB="boot/grub"
+THEME_SRC="../config/includes.chroot/usr/share/komaros/grub-theme/background.png"
 
 # 1. Boot automatically after 10 seconds instead of waiting forever.
 if [ -f "$GRUB/config.cfg" ]; then
@@ -42,7 +46,7 @@ fi
 
 if [ -f "$THEME_SRC" ]; then
     install -m 0644 "$THEME_SRC" "$GRUB/splash.png"
-    install -m 0644 "$THEME_SRC" "binary/isolinux/splash.png" 2>/dev/null || true
+    [ -d isolinux ] && install -m 0644 "$THEME_SRC" "isolinux/splash.png" || true
     if [ -f "$GRUB/live-theme/theme.txt" ]; then
         sed -i 's#^desktop-image:.*#desktop-image: "../splash.png"#' "$GRUB/live-theme/theme.txt"
     fi
