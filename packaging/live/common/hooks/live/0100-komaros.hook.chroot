@@ -21,6 +21,10 @@ apt-get install -y --no-install-recommends \
     dpkg -i /opt/komaros/packages/*.deb || true
     apt-get -f install -y
 }
+if ! dpkg -s komaros >/dev/null 2>&1; then
+    log "ERROR: the komaros package is not installed; see the apt/dpkg output above"
+    exit 1
+fi
 
 log "creating live user"
 # Live-only account: username and password are both "KomarOS". It never reaches
