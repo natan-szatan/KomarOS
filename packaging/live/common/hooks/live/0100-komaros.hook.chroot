@@ -51,6 +51,10 @@ if [ ! -f /etc/komaros/komaros.toml ]; then
 fi
 chown root:komaros /etc/komaros/komaros.toml 2>/dev/null || true
 chmod 0660 /etc/komaros/komaros.toml 2>/dev/null || true
+# On live media the updater points at this project so `komaros update --check`
+# (and the live-update helper) can offer the newest release.
+sed -i 's#^source = .*#source = "github"#' /etc/komaros/komaros.toml
+sed -i 's#^repo = .*#repo = "natan-szatan/KomarOS"#' /etc/komaros/komaros.toml
 
 # Live sessions do not run the first-boot wizard; it belongs to installed systems.
 systemctl mask komaros-firstboot.service >/dev/null 2>&1 || true
@@ -118,6 +122,9 @@ for entry in komaros-control-center komaros-installer komaros-terminal komaros-h
         cp "/usr/share/applications/$entry.desktop" "/home/$LIVE_USER/Desktop/$entry.desktop"
         chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/Desktop/$entry.desktop"
         chmod 0755 "/home/$LIVE_USER/Desktop/$entry.desktop"
+        # Mark the launcher trusted so XFCE runs it without the
+        # "untrusted application launcher" dialog.
+        gio set "/home/$LIVE_USER/Desktop/$entry.desktop" metadata::trusted true 2>/dev/null || true
     fi
 done
 

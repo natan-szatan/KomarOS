@@ -77,9 +77,13 @@ stage_common() {
   # XFCE names monitors after the real output, so the wallpaper is applied at
   # session start instead of relying on a static xfconf file.
   install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-wallpaper" "$root/usr/bin/komaros-wallpaper"
+  install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-fetch-model" "$root/usr/bin/komaros-fetch-model"
+  install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-live-update" "$root/usr/bin/komaros-live-update"
   install -d "$root/etc/xdg/autostart"
   install -m 0644 "$ROOT/packaging/desktop/etc/xdg/autostart/komaros-wallpaper.desktop" \
     "$root/etc/xdg/autostart/komaros-wallpaper.desktop"
+  install -m 0644 "$ROOT/packaging/desktop/etc/xdg/autostart/komaros-live-update.desktop" \
+    "$root/etc/xdg/autostart/komaros-live-update.desktop"
   cp -a "$ROOT/packaging/desktop/usr/share/applications/." "$root/usr/share/applications/" 2>/dev/null || {
     install -d "$root/usr/share/applications"
     cp -a "$ROOT/packaging/desktop/usr/share/applications/." "$root/usr/share/applications/"

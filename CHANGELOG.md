@@ -4,6 +4,22 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.1.2] - 2026-12-11
+
+### Added
+
+- `komaros-fetch-model`: downloads and imports a recommended small CPU-only
+  model (Qwen2.5-0.5B-Instruct, Polish/English, Apache-2.0) in one command,
+  plus a desktop entry.
+- `komaros-live-update`: on live boot, checks for a newer release and offers to
+  open the release page (a live image updates by downloading the new ISO).
+- The live desktop launchers are marked trusted so XFCE runs them without the
+  "untrusted application launcher" dialog.
+
+### Changed
+
+- The live updater now points at the project repository by default.
+
 ## [0.1.1] - 2026-12-09
 
 ### Fixed
