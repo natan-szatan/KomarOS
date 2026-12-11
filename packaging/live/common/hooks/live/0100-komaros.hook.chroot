@@ -150,8 +150,8 @@ done
 # so the desktop channel is only a fallback; komaros-wallpaper applies the
 # image for the real outputs at session start.
 install -d -o "$LIVE_USER" -g "$LIVE_USER" -m 0755 "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml"
-for channel in xfce4-desktop xsettings xfwm4 xfce4-power-manager; do
-    src="/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/$channel.xml"
+for channel in xfce4-desktop xsettings xfwm4; do
+    src="/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/$channel.xml"
     [ -f "$src" ] || continue
     cp "$src" "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml/$channel.xml"
 done

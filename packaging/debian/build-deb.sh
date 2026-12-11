@@ -145,15 +145,17 @@ stage_common() {
     install -m 0644 "$ROOT/assets/branding/icons/app/256.png" "$root/usr/share/icons/hicolor/256x256/apps/$alias.png"
   done
 
-  # Desktop session configuration (wallpaper, greeter).
+  # Desktop session configuration (wallpaper, greeter, theme). The xfconf
+  # channel files go into /etc/skel so they never collide with the files owned
+  # by xfce4-settings/xfwm4 in /etc/xdg.
   install -d "$root/etc/lightdm/lightdm-gtk-greeter.conf.d" \
-    "$root/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" "$root/etc/skel/Desktop"
+    "$root/etc/skel/Desktop" \
+    "$root/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml"
   install -m 0644 "$ROOT/packaging/desktop/etc/lightdm/lightdm-gtk-greeter.conf.d/50-komaros.conf" \
     "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/50-komaros.conf"
-  install -d "$root/etc/xdg/xfce4/xfconf/xfce-perchannel-xml"
   for channel in xfce4-desktop xsettings xfwm4; do
-    install -m 0644 "$ROOT/packaging/desktop/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/$channel.xml" \
-      "$root/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/$channel.xml"
+    install -m 0644 "$ROOT/packaging/desktop/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/$channel.xml" \
+      "$root/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/$channel.xml"
   done
   install -m 0755 "$ROOT/packaging/desktop/etc/skel/Desktop/"*.desktop "$root/etc/skel/Desktop/" 2>/dev/null || true
 

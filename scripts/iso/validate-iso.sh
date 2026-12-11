@@ -85,7 +85,7 @@ required=(
   /usr/bin/komaros-install
   /usr/bin/komaros-installer-logs
   /etc/xdg/mimeapps.list
-  /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
+  /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
   /usr/share/plymouth/themes/komaros/komaros.plymouth
   /usr/lib/systemd/system/komaros-llama.service
   /opt/komaros/llama/llama-server
