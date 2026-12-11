@@ -680,15 +680,26 @@ async fn run(paths: AppPaths) -> Result<(), String> {
         }
         "motd" => firstboot::motd(&paths),
         "update" => {
-            if opts.switch("rollback") {
-                update_cmd::rollback(&paths)
-            } else if opts.switch("apply") {
-                update_cmd::apply(&paths)
-            } else if opts.switch("download") {
-                update_cmd::download(&paths)
-            } else {
-                update_cmd::check(&paths)
-            }
+            let rollback = opts.switch("rollback");
+            let apply = opts.switch("apply");
+            let download = opts.switch("download");
+            let paths = paths.clone();
+            // The update implementation uses reqwest's blocking client. Calling
+            // it directly from the async main runtime panics when the client's
+            // runtime is dropped, so give it a dedicated blocking thread.
+            tokio::task::spawn_blocking(move || {
+                if rollback {
+                    update_cmd::rollback(&paths)
+                } else if apply {
+                    update_cmd::apply(&paths)
+                } else if download {
+                    update_cmd::download(&paths)
+                } else {
+                    update_cmd::check(&paths)
+                }
+            })
+            .await
+            .map_err(|e| format!("update task failed: {e}"))?
         }
         "config" => {
             if opts.positionals.get(1).map(String::as_str) == Some("init-linux") {

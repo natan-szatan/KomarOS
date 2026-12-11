@@ -1,0 +1,55 @@
+#!/bin/bash
+# Launch Calamares on live media and keep a log the desktop user can open.
+#
+# Calamares can abort before its own log is flushed (for example when the X
+# session dies during unpackfs). This wrapper tees the debug output, snapshots
+# the Calamares session log and journal after a failure, and shows a dialog
+# pointing at the files instead of failing silently.
+set -u
+
+LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/komaros/logs"
+mkdir -p "$LOG_DIR" 2>/dev/null || true
+STAMP="$(date '+%Y%m%d-%H%M%S')"
+LOG="$LOG_DIR/installer-$STAMP.log"
+SESSION_LOG="$HOME/.cache/calamares/session.log"
+
+{
+    echo "KomarOS installer log"
+    echo "started: $(date -Is)"
+    echo "kernel:  $(uname -a)"
+    echo "session: ${XDG_SESSION_TYPE:-unknown} / ${DESKTOP_SESSION:-unknown}"
+    echo "----------------------------------------"
+} >"$LOG" 2>&1
+
+sudo -E calamares --debug 2>&1 | tee -a "$LOG"
+status=${PIPESTATUS[0]}
+
+{
+    echo "----------------------------------------"
+    echo "calamares exit status: $status"
+    echo "finished: $(date -Is)"
+} >>"$LOG" 2>&1
+
+if [ -f "$SESSION_LOG" ]; then
+    cp "$SESSION_LOG" "$LOG_DIR/calamares-session-$STAMP.log" 2>/dev/null || true
+fi
+# Calamares runs as root, so its own log is usually in /root/.cache.
+if [ -f /root/.cache/calamares/session.log ]; then
+    sudo -n cp /root/.cache/calamares/session.log \
+        "$LOG_DIR/calamares-session-$STAMP.log" 2>/dev/null || true
+fi
+
+if [ "$status" -ne 0 ]; then
+    sudo -n journalctl -b --no-pager >"$LOG_DIR/journal-$STAMP.log" 2>/dev/null || true
+    sudo -n dmesg >"$LOG_DIR/dmesg-$STAMP.log" 2>/dev/null || true
+    if command -v zenity >/dev/null 2>&1; then
+        text="Instalacja nie została ukończona (kod $status).\n\nLog: $LOG\n\nLogi sesji i jądra są w:\n$LOG_DIR"
+        if zenity --question --title="KomarOS — instalator" --text="$text" \
+            --ok-label="Pokaż log" --cancel-label="Zamknij" 2>/dev/null; then
+            zenity --text-info --title="Log instalatora" --filename="$LOG" \
+                --width=1000 --height=700 2>/dev/null || true
+        fi
+    fi
+fi
+
+exit "$status"

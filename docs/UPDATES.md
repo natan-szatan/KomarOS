@@ -27,6 +27,23 @@ public_key = "<base64 Ed25519 public key>"
 - `feed` reads a JSON document:
   `{"version":"0.2.0","channel":"stable","notes":"...","url":"https://.../komaros_0.2.0_amd64.deb","sha256":"..."}`.
 
+The signed GitHub manifest may also carry the Live ISO:
+
+```json
+{
+  "version": "0.2.0",
+  "url": "https://.../komaros_0.2.0_amd64.deb",
+  "sha256": "...",
+  "iso_url": "https://.../KomarOS-Live-x86_64.iso",
+  "iso_sha256": "..."
+}
+```
+
+`komaros update --check` copies `iso_url` and `iso_sha256` into
+`update-status.json`. The live updater (`komaros-live-update`) downloads that
+image, verifies the signed checksum and explains that the running live session
+cannot replace its own RAM filesystem — write the new ISO to a USB stick.
+
 Channels:
 
 | Channel | Accepted releases |
@@ -34,6 +51,9 @@ Channels:
 | `stable` | final tags only (`vX.Y.Z`) |
 | `beta` | final and pre-release tags, no nightly tags |
 | `nightly` | pre-release/nightly tags |
+
+Live media uses `beta` while releases are still marked as pre-releases; an
+installed system defaults to `stable`.
 
 ## Signature
 

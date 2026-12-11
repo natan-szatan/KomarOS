@@ -23,8 +23,24 @@
       <div class="login-brand">
         <img class="logo" src="/branding/logo/komaros-horizontal.svg" alt="KomarOS" width="220" height="48" decoding="async">
       </div>
-      <h1>Zaloguj się</h1>
-      <p class="muted">Panel działa lokalnie. Dane nie opuszczają tej maszyny.</p>
+      <h1 id="login-title">Zaloguj się</h1>
+      <p id="login-sub" class="muted">Panel działa lokalnie. Dane nie opuszczają tej maszyny.</p>
+      <form id="setup-form" autocomplete="on" hidden>
+        <label class="field">
+          <span>Nazwa administratora</span>
+          <input id="setup-user" name="username" autocomplete="username" required minlength="3" maxlength="64" value="admin" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Hasło</span>
+          <input id="setup-pass" name="new-password" type="password" autocomplete="new-password" required minlength="8">
+        </label>
+        <label class="field">
+          <span>Powtórz hasło</span>
+          <input id="setup-pass2" name="confirm-password" type="password" autocomplete="new-password" required minlength="8">
+        </label>
+        <p id="setup-error" class="form-error" role="alert" hidden></p>
+        <button id="setup-submit" class="btn btn-primary btn-block" type="submit">Utwórz konto administratora</button>
+      </form>
       <form id="login-form" autocomplete="on">
         <label class="field">
           <span>Użytkownik</span>
@@ -37,7 +53,7 @@
         <p id="login-error" class="form-error" role="alert" hidden></p>
         <button id="login-submit" class="btn btn-primary btn-block" type="submit">Zaloguj</button>
       </form>
-      <p class="login-hint">Pierwsze uruchomienie? <code>komaros init</code> zapisze dane startowe w <code>bootstrap-credentials.txt</code>.</p>
+      <p id="login-hint" class="login-hint">Pierwsze uruchomienie? Panel poprosi o utworzenie konta administratora.</p>
       <p class="login-foot muted">KomarOS · offline · <span id="login-host">localhost</span></p>
     </div>
   </div>

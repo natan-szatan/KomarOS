@@ -1,0 +1,18 @@
+#!/bin/sh
+# Open the most recent KomarOS installer log without needing a terminal.
+set -eu
+
+LOG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/komaros/logs"
+command -v zenity >/dev/null 2>&1 || exit 1
+mkdir -p "$LOG_DIR" 2>/dev/null || true
+
+latest="$(ls -1t "$LOG_DIR"/installer-*.log 2>/dev/null | head -n1 || true)"
+if [ -z "$latest" ]; then
+    zenity --info --title="KomarOS — logi instalatora" \
+        --text="Brak logów instalatora.\n\nUruchom instalator z pulpitu; log powstanie automatycznie." \
+        --width=520 2>/dev/null || true
+    exit 0
+fi
+
+zenity --text-info --title="KomarOS — log instalatora" --filename="$latest" \
+    --width=1000 --height=700 2>/dev/null || true

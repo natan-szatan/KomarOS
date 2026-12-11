@@ -29,10 +29,8 @@ cargo build --release
 
 First start:
 
-1. The daemon creates `admin` and writes the generated password to
-   `<data>/bootstrap-credentials.txt` (or uses `KOMAROS_ADMIN_PASSWORD`).
-2. Open `http://127.0.0.1:8080/`, log in, delete the credentials file.
-3. Open **Models**, import a GGUF or pull from Ollama, then **Activate** it.
+1. Open `http://127.0.0.1:8080/`; the panel offers **Utwórz konto administratora** (first-run registration) and signs you in. Set `KOMAROS_ADMIN_PASSWORD` before the first start only for unattended installs.
+2. Open **Models**, import a GGUF or pull from Ollama, then **Activate** it. A bundled CPU model is available on the live/installer ISO.
 
 ## Data locations
 

@@ -135,6 +135,153 @@ pub struct LoginResponse {
     pub message: String,
 }
 
+/// Create an in-memory interactive session for `username`. Shared by the
+/// login flow and first-run setup so both return the same response shape.
+fn new_session(
+    state: &crate::state::AppState,
+    username: &str,
+    role: &str,
+    ttl_hours: u64,
+) -> (String, AccessLevel, chrono::DateTime<chrono::Utc>) {
+    let token = format!("kss_{}", {
+        use rand::RngCore;
+        let mut bytes = [0u8; 32];
+        rand::thread_rng().fill_bytes(&mut bytes);
+        hex::encode(bytes)
+    });
+    let expires_at = chrono::Utc::now() + chrono::Duration::hours(ttl_hours.clamp(1, 720) as i64);
+    let level = role_to_level(role);
+    state
+        .sessions
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(
+            token.clone(),
+            SessionToken {
+                principal: Principal {
+                    name: username.to_string(),
+                    level,
+                    via: "session".into(),
+                },
+                expires_at,
+                created_at: chrono::Utc::now(),
+            },
+        );
+    state.purge_expired_sessions();
+    (token, level, expires_at)
+}
+
+#[derive(Debug, Serialize)]
+pub struct AuthStatus {
+    pub setup_required: bool,
+    pub auth_required: bool,
+    pub user_count: i64,
+    pub product: &'static str,
+    pub version: &'static str,
+}
+
+/// GET /api/auth/status — public. The panel calls this before showing the
+/// login form so a fresh installation can offer account creation instead of
+/// a login nobody can pass (the old build wrote a random root-only password).
+pub async fn status(
+    axum::extract::State(state): axum::extract::State<SharedState>,
+) -> ApiResult<axum::Json<AuthStatus>> {
+    let config = state.config_snapshot();
+    let user_count = state.store.user_count()?;
+    Ok(axum::Json(AuthStatus {
+        setup_required: config.security.require_auth && user_count == 0,
+        auth_required: config.security.require_auth,
+        user_count,
+        product: komaros_core::PRODUCT,
+        version: komaros_core::VERSION,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SetupRequest {
+    pub username: String,
+    pub password: String,
+}
+
+/// POST /api/auth/setup — creates the first administrator. It works only while
+/// no user exists, so it cannot be used to add accounts later; the response is
+/// a normal login session.
+pub async fn setup(
+    axum::extract::State(state): axum::extract::State<SharedState>,
+    axum::Json(request): axum::Json<SetupRequest>,
+) -> ApiResult<axum::Json<LoginResponse>> {
+    let config = state.config_snapshot();
+    if !config.security.require_auth {
+        return Err(ApiError(KomarError::BadRequest(
+            "authentication is disabled; no account setup is required".into(),
+        )));
+    }
+    let username = request.username.trim().to_string();
+    if username.len() < 3 || username.len() > 64 {
+        return Err(ApiError(KomarError::BadRequest(
+            "username must be 3-64 characters".into(),
+        )));
+    }
+    if !username
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    {
+        return Err(ApiError(KomarError::BadRequest(
+            "username may contain letters, digits, dot, dash and underscore".into(),
+        )));
+    }
+    if request.password.len() < 8 {
+        return Err(ApiError(KomarError::BadRequest(
+            "password must be at least 8 characters".into(),
+        )));
+    }
+    if request.password.len() > 1024 {
+        return Err(ApiError(KomarError::BadRequest(
+            "password is too long".into(),
+        )));
+    }
+
+    // Serialise the check-then-create: two simultaneous setup requests must
+    // not both become administrator.
+    let _guard = state.setup.lock().unwrap_or_else(|e| e.into_inner());
+    if state.store.user_count()? > 0 {
+        return Err(ApiError(KomarError::Conflict(
+            "an administrator already exists; sign in instead".into(),
+        )));
+    }
+    let hash = komaros_core::auth::hash_password(&request.password)?;
+    state.store.create_user(&komaros_store::UserRecord {
+        id: ids::new_id("usr"),
+        username: username.clone(),
+        password_hash: hash,
+        role: "admin".into(),
+        created_at: chrono::Utc::now().to_rfc3339(),
+        last_login: Some(chrono::Utc::now().to_rfc3339()),
+        failed_attempts: 0,
+        locked_until: None,
+    })?;
+    state.audit.record(&komaros_core::audit::AuditRecord::new(
+        username.clone(),
+        "user.setup",
+        username.clone(),
+        AccessLevel::Admin,
+        true,
+    ));
+    let (token, level, expires_at) = new_session(
+        &state,
+        &username,
+        "admin",
+        config.security.session_ttl_hours,
+    );
+    Ok(axum::Json(LoginResponse {
+        token,
+        role: "admin".into(),
+        level: level.to_string(),
+        expires_at: expires_at.to_rfc3339(),
+        message: "administrator account created".into(),
+    }))
+}
+
 /// POST /api/auth/login
 pub async fn login(
     axum::extract::State(state): axum::extract::State<SharedState>,
@@ -171,32 +318,12 @@ pub async fn login(
     }
     state.throttle.success(&key);
     let _ = state.store.update_login(&request.username, true);
-    let token = format!("kss_{}", {
-        use rand::RngCore;
-        let mut bytes = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut bytes);
-        hex::encode(bytes)
-    });
-    let expires_at = chrono::Utc::now()
-        + chrono::Duration::hours(config.security.session_ttl_hours.clamp(1, 720) as i64);
-    let level = role_to_level(&user.role);
-    state
-        .sessions
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(
-            token.clone(),
-            SessionToken {
-                principal: Principal {
-                    name: user.username.clone(),
-                    level,
-                    via: "session".into(),
-                },
-                expires_at,
-                created_at: chrono::Utc::now(),
-            },
-        );
-    state.purge_expired_sessions();
+    let (token, level, expires_at) = new_session(
+        &state,
+        &user.username,
+        &user.role,
+        config.security.session_ttl_hours,
+    );
     Ok(axum::Json(LoginResponse {
         token,
         role: user.role,

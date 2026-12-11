@@ -1,0 +1,39 @@
+#!/bin/sh
+# Let the user choose one of the wallpapers shipped with KomarOS.
+set -eu
+
+DIR="/usr/share/backgrounds/komaros"
+command -v zenity >/dev/null 2>&1 || exit 1
+[ -d "$DIR" ] || exit 1
+
+# Build a stable, human-readable list. Only files that exist are offered.
+list=""
+for file in \
+    "$DIR/wallpaper-default.png" \
+    "$DIR/wallpaper-4k.png" \
+    "$DIR/wallpaper-1920.png" \
+    "$DIR/wallpaper-minimal.png"; do
+    [ -f "$file" ] || continue
+    name="$(basename "$file")"
+    case "$name" in
+        wallpaper-default.png) label="KomarOS — domyślna (ciemna)" ;;
+        wallpaper-4k.png) label="KomarOS — 4K" ;;
+        wallpaper-1920.png) label="KomarOS — 1920 × 1080" ;;
+        wallpaper-minimal.png) label="KomarOS — minimalna" ;;
+        *) label="$name" ;;
+    esac
+    list="$list$label|$file"$'\n'
+done
+
+[ -n "$list" ] || exit 1
+
+choice="$(printf '%s' "$list" | zenity --list --title="Tapety KomarOS" \
+    --text="Wybierz tapetę. Zmiana jest natychmiastowa i zostaje zapisana." \
+    --column="Tapeta" --column="Plik" \
+    --width=720 --height=420 2>/dev/null)" || exit 0
+
+[ -n "$choice" ] || exit 0
+# zenity returns both visible columns separated by "|".
+image="$(printf '%s\n' "$choice" | awk -F'|' '{print $NF}')"
+[ -f "$image" ] || exit 1
+exec /usr/bin/komaros-wallpaper "$image"

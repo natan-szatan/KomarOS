@@ -24,7 +24,15 @@ bubblewrap
 xorg
 xfce4
 xfce4-terminal
+xfce4-power-manager
+xfce4-power-manager-plugins
+xfce4-notifyd
+xfce4-battery-plugin
 thunar
+mousepad
+arc-theme
+elementary-xfce-icon-theme
+upower
 lightdm
 lightdm-gtk-greeter
 firefox-esr

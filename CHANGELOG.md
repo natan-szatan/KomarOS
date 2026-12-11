@@ -4,6 +4,45 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.2.0] - 2026-12-11
+
+### Added
+
+- First-run administrator registration in the panel (`GET /api/auth/status`,
+  `POST /api/auth/setup`). A fresh install no longer writes a random
+  root-only password the desktop user cannot read.
+- Bundled small CPU model: Qwen3-0.6B-Instruct Q4_K_M (Polish/English,
+  Apache-2.0) and a CPU-only `llama.cpp` server at `127.0.0.1:8082`, with a
+  `komaros-llama.service` unit and a visible **KomarOS Chat** launcher.
+- `komaros-wallpapers`: picker for every wallpaper shipped with the system.
+- `komaros-desktop-trust`: marks desktop launchers trusted at session start, so
+  XFCE no longer shows the untrusted-launcher dialog.
+- `komaros-install` and `komaros-installer-logs`: Calamares runs through a
+  logging wrapper; failures show a dialog and keep the installer, session and
+  kernel logs.
+- Signed update manifests now include the Live ISO (`iso_url`,
+  `iso_sha256`). The live updater downloads the newest image and verifies its
+  SHA-256 before telling the user to write a new USB stick.
+- Modern XFCE defaults: Arc-Dark, elementary XFCE icons, Noto Sans, a two-
+  workspace Arc window theme, power manager and battery tray support.
+
+### Changed
+
+- Live startup opens the panel once so the administrator account is created
+  before the user starts working.
+- `.txt`, Markdown, JSON, CSV and log files open in Mousepad by default.
+- The installer finalisation timeout was raised for slow disks and virtual
+  machines.
+- Documentation describes first-run registration instead of
+  `bootstrap-credentials.txt`.
+
+### Fixed
+
+- The KomarOS wallpaper is applied to the real monitor names at session start,
+  including outputs xfdesktop has not seen yet.
+- Desktop launchers stay trusted after the squashfs/ISO copy changed their
+  inodes.
+
 ## [0.1.2] - 2026-12-11
 
 ### Added

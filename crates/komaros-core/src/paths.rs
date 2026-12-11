@@ -31,6 +31,7 @@ impl AppPaths {
     /// `/etc/komaros/komaros.toml`) and `KOMAROS_LOG_DIR`
     /// (`/var/log/komaros`), so the data directory can stay on `/var/lib`.
     pub fn discover() -> Result<Self> {
+        let explicit_home = std::env::var_os("KOMAROS_HOME").is_some();
         let mut paths = if let Some(home) = std::env::var_os("KOMAROS_HOME") {
             if !home.is_empty() {
                 Self::new(PathBuf::from(home))
@@ -55,6 +56,18 @@ impl AppPaths {
         if let Some(config) = std::env::var_os("KOMAROS_CONFIG") {
             if !config.is_empty() {
                 paths.config_file = PathBuf::from(config);
+            }
+        } else {
+            // A normal desktop user runs `komaros` without the service
+            // environment. Read the system configuration when the user has not
+            // created their own, so update checks and diagnostics use the same
+            // settings as the daemon.
+            #[cfg(target_os = "linux")]
+            {
+                let system = Path::new("/etc/komaros/komaros.toml");
+                if !explicit_home && !paths.config_file.exists() && system.exists() {
+                    paths.config_file = system.to_path_buf();
+                }
             }
         }
         if let Some(logs) = std::env::var_os("KOMAROS_LOG_DIR") {

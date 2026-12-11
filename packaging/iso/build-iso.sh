@@ -21,6 +21,8 @@ OUT="${OUT:-$ROOT/dist/iso}"
 BUILD="${BUILD:-$ROOT/build/iso}"
 VERSION="${VERSION:-$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$ROOT/Cargo.toml" | head -n1)}"
 DEB_DIR="${DEB_DIR:-$ROOT/dist/linux}"
+MODEL_DIR="${MODEL_DIR:-$ROOT/dist/model}"
+MODEL_NAME="qwen3-0.6b-instruct-q4_k_m.gguf"
 TEST_MODE="${KOMAROS_TEST_ISO:-0}"
 
 usage() {
@@ -60,6 +62,16 @@ DEB=$(ls -1 "$DEB_DIR"/komaros_*.deb 2>/dev/null | head -n1 || true)
 DEB_INSTALLER=$(ls -1 "$DEB_DIR"/komaros-installer_*.deb 2>/dev/null | head -n1 || true)
 [[ -n "$DEB_INSTALLER" ]] || { echo "error: no komaros-installer_*.deb in $DEB_DIR" >&2; exit 1; }
 [[ -x "$ROOT/target/release/komarosd" ]] || { echo "error: target/release/komarosd missing" >&2; exit 1; }
+if [[ "${KOMAROS_ALLOW_NO_MODEL:-0}" != "1" ]]; then
+  [[ -f "$MODEL_DIR/$MODEL_NAME" ]] || {
+    echo "error: $MODEL_DIR/$MODEL_NAME missing; run packaging/model/fetch-gguf.sh" >&2
+    exit 1
+  }
+  [[ -x "$MODEL_DIR/llama-server" ]] || {
+    echo "error: $MODEL_DIR/llama-server missing; run packaging/model/build-llama.sh" >&2
+    exit 1
+  }
+fi
 
 mkdir -p "$OUT" "$BUILD/logs"
 printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
@@ -119,6 +131,16 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
   install -m 0644 "$DEB_INSTALLER" config/includes.chroot/opt/komaros/packages/
   install -d config/includes.chroot/usr/share/komaros
   install -m 0644 "$ROOT/packaging/etc/komaros.toml" config/includes.chroot/usr/share/komaros/komaros.toml.default
+
+  # Bundled small CPU model and its server. Installing from the ISO copies the
+  # squashfs, so the model is available offline on the target system too.
+  if [[ "${KOMAROS_ALLOW_NO_MODEL:-0}" != "1" ]]; then
+    install -d config/includes.chroot/opt/komaros/models config/includes.chroot/opt/komaros/llama
+    install -m 0644 "$MODEL_DIR/$MODEL_NAME" \
+      config/includes.chroot/opt/komaros/models/$MODEL_NAME
+    install -m 0755 "$MODEL_DIR/llama-server" \
+      config/includes.chroot/opt/komaros/llama/llama-server
+  fi
 
   # Calamares settings and branding. They are staged outside /etc/calamares and
   # copied there by 0100-komaros.hook.chroot, which runs after the Debian

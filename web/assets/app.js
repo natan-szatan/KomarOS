@@ -1,6 +1,7 @@
 /* KomarOS web panel — vanilla ES module SPA. */
 import {
   api, ApiError, errorMessage, streamChat, login as apiLogin, whoami, logoutRemote,
+  authStatus, setupAccount as apiSetup,
   getToken, setToken, clearToken, getStoredUser, setStoredUser, onUnauthorized, wsUrl,
   fileToDataUrl, dataUrlToBase64, downloadText,
 } from "./api.js";
@@ -559,6 +560,26 @@ function closeSidebar() {
 }
 
 /* ------------------------------------------------------------------- auth */
+function showAuthMode(mode) {
+  const setup = mode === "setup";
+  $("#setup-form").hidden = !setup;
+  $("#login-form").hidden = setup;
+  $("#login-title").textContent = setup ? "Utwórz konto administratora" : "Zaloguj się";
+  $("#login-sub").textContent = setup
+    ? "To pierwsze uruchomienie tej instalacji. Konto administratora powstaje lokalnie i nigdy nie opuszcza tej maszyny."
+    : "Panel działa lokalnie. Dane nie opuszczają tej maszyny.";
+  $("#login-hint").hidden = setup;
+  const focus = setup ? "#setup-user" : "#login-user";
+  setTimeout(() => { try { $(focus).focus(); } catch { /* ignore */ } }, 40);
+}
+async function refreshAuthMode() {
+  try {
+    const status = await authStatus();
+    showAuthMode(status && status.setup_required ? "setup" : "login");
+  } catch {
+    showAuthMode("login");
+  }
+}
 function loginScreen(message = "") {
   $("#boot").hidden = true;
   $("#app").hidden = true;
@@ -566,7 +587,7 @@ function loginScreen(message = "") {
   $("#login-host").textContent = location.host || "localhost";
   const error = $("#login-error");
   if (message) { error.hidden = false; error.textContent = message; } else { error.hidden = true; error.textContent = ""; }
-  setTimeout(() => { try { $("#login-user").focus(); } catch { /* ignore */ } }, 40);
+  refreshAuthMode();
 }
 function normalizeUser(data, fallbackName = "") {
   const user = firstValue(data, "user", "account", "profile");
@@ -630,6 +651,37 @@ async function handleLogin(ev) {
     button.disabled = false; button.textContent = "Zaloguj";
   }
 }
+async function handleSetup(ev) {
+  ev.preventDefault();
+  const button = $("#setup-submit");
+  const error = $("#setup-error");
+  error.hidden = true;
+  const username = $("#setup-user").value.trim();
+  const password = $("#setup-pass").value;
+  const confirm = $("#setup-pass2").value;
+  const fail = (message) => { error.hidden = false; error.textContent = message; };
+  if (username.length < 3) return fail("Nazwa administratora musi mieć co najmniej 3 znaki.");
+  if (password.length < 8) return fail("Hasło musi mieć co najmniej 8 znaków.");
+  if (password !== confirm) return fail("Hasła nie są identyczne.");
+  button.disabled = true; button.textContent = "Tworzenie konta…";
+  try {
+    const result = await apiSetup(username, password);
+    const token = result && (result.token || result.access_token);
+    if (!token) throw new ApiError("API nie zwróciło tokenu logowania.", { code: "bad_setup_response" });
+    setToken(token);
+    $("#setup-pass").value = ""; $("#setup-pass2").value = "";
+    enterApp({ username, role: result.role || "admin" });
+  } catch (err) {
+    if (err && err.status === 409) {
+      showAuthMode("login");
+      loginScreen("Konto administratora już istnieje. Zaloguj się.");
+      return;
+    }
+    fail(errorMessage(err));
+  } finally {
+    button.disabled = false; button.textContent = "Utwórz konto administratora";
+  }
+}
 
 /* -------------------------------------------------------------- websocket */
 function connectWs() {
@@ -679,6 +731,7 @@ function scheduleWs() {
 async function boot() {
   document.documentElement.dataset.density = localStorage.getItem("komaros.density") || "comfortable";
   $("#login-form").addEventListener("submit", handleLogin);
+  $("#setup-form").addEventListener("submit", handleSetup);
   $("#menu-btn").addEventListener("click", openSidebar);
   $("#sidebar-close").addEventListener("click", closeSidebar);
   $("#scrim").addEventListener("click", closeSidebar);

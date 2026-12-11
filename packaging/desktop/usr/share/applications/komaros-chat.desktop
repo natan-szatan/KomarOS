@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Chat
+Name[pl]=Czat KomarOS
+Comment=Talk to the local CPU model (Polish and English)
+Comment[pl]=Rozmawiaj z lokalnym modelem CPU (polski i angielski)
+Exec=/usr/bin/komaros-open-panel /#/chat
+Icon=komaros-ai
+Terminal=false
+Categories=Utility;Development;
+Keywords=ai;chat;model;local;offline;
+StartupNotify=true

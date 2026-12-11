@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS First Run
+Comment=Open the panel so the first administrator account can be created
+Exec=/usr/bin/komaros-firstrun
+Terminal=false
+NoDisplay=true
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

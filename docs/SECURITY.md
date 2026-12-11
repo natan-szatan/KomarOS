@@ -20,8 +20,9 @@ mistake or by malicious content", not "a remote multi-tenant SaaS".
 - Brute force: per-username throttle with lockout; identical error for unknown
   users and wrong passwords.
 - No user enumeration through the API; user listing requires ADMIN.
-- First start: a random admin password is written to `bootstrap-credentials.txt`
-  (mode 0600 on Unix). `KOMAROS_ADMIN_PASSWORD` may be supplied by the operator.
+- First start: the panel shows first-run administrator registration and creates
+  the account locally. `KOMAROS_ADMIN_PASSWORD` may be supplied by the operator
+  to pre-create `admin`; otherwise no password file is written.
 
 ## Authorisation
 

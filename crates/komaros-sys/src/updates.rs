@@ -21,6 +21,12 @@ pub struct UpdateInfo {
     pub download_url: String,
     pub sha256: String,
     pub checked_from: String,
+    /// Live ISO published next to the application package. Empty for older
+    /// releases; the live updater then falls back to the release page.
+    #[serde(default)]
+    pub iso_url: String,
+    #[serde(default)]
+    pub iso_sha256: String,
 }
 
 /// Remote feed format:
@@ -40,6 +46,12 @@ pub struct UpdateFeed {
     pub appimage_url: String,
     #[serde(default)]
     pub appimage_sha256: String,
+    /// Signed Live ISO entry so live media can download and verify a new image
+    /// without trusting an unauthenticated checksum file.
+    #[serde(default)]
+    pub iso_url: String,
+    #[serde(default)]
+    pub iso_sha256: String,
 }
 
 impl UpdateFeed {
@@ -57,6 +69,7 @@ impl UpdateFeed {
         for (label, value) in [
             ("sha256", &self.sha256),
             ("appimage_sha256", &self.appimage_sha256),
+            ("iso_sha256", &self.iso_sha256),
         ] {
             if value.is_empty() {
                 continue;
@@ -70,6 +83,11 @@ impl UpdateFeed {
         if self.sha256.is_empty() && self.appimage_url.is_empty() {
             return Err(KomarError::Config(
                 "update manifest has no checksum for any artifact".into(),
+            ));
+        }
+        if !self.iso_url.trim().is_empty() && self.iso_sha256.is_empty() {
+            return Err(KomarError::Config(
+                "update manifest has an ISO URL without a SHA-256".into(),
             ));
         }
         Ok(())
@@ -114,6 +132,8 @@ pub fn check(current: &str, channel: &str, feed: &str) -> Result<UpdateInfo> {
             download_url: String::new(),
             sha256: String::new(),
             checked_from: "none".into(),
+            iso_url: String::new(),
+            iso_sha256: String::new(),
         });
     }
     let raw = if feed.starts_with("http://") || feed.starts_with("https://") {
@@ -148,6 +168,8 @@ pub fn check(current: &str, channel: &str, feed: &str) -> Result<UpdateInfo> {
         download_url: parsed.url,
         sha256: parsed.sha256,
         checked_from: feed.into(),
+        iso_url: parsed.iso_url,
+        iso_sha256: parsed.iso_sha256,
     })
 }
 
@@ -471,6 +493,8 @@ pub fn check_github(
                 download_url: String::new(),
                 sha256: String::new(),
                 checked_from: url,
+                iso_url: String::new(),
+                iso_sha256: String::new(),
             },
             etag: new_etag.or_else(|| etag.map(str::to_string)),
             not_modified: true,
@@ -511,6 +535,8 @@ pub fn check_github(
                 download_url: String::new(),
                 sha256: String::new(),
                 checked_from: url,
+                iso_url: String::new(),
+                iso_sha256: String::new(),
             },
             etag: new_etag,
             not_modified: false,
@@ -576,6 +602,8 @@ pub fn check_github(
             download_url,
             sha256: feed.sha256.clone(),
             checked_from: manifest_url,
+            iso_url: feed.iso_url.clone(),
+            iso_sha256: feed.iso_sha256.clone(),
         },
         etag: new_etag,
         not_modified: false,

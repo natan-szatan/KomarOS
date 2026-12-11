@@ -3,30 +3,80 @@
 #
 # XFCE names backdrop properties after the real output (monitorVirtual-1,
 # monitorHDMI-1, monitor0, ...), so a static XML file cannot cover every
-# machine. This runs at session start and rewrites the last-image property of
-# each monitor that xfdesktop created.
+# machine. This runs at session start, waits for xfdesktop to create its
+# properties, applies the wallpaper and also creates the property for every
+# connected RandR output when xfdesktop has not done so yet.
+#
+# Usage: komaros-wallpaper [path-to-image]
 set -eu
 
-WALLPAPER="/usr/share/backgrounds/komaros/wallpaper-default.png"
+WALLPAPER="${1:-/usr/share/backgrounds/komaros/wallpaper-default.png}"
 [ -f "$WALLPAPER" ] || exit 0
 command -v xfconf-query >/dev/null 2>&1 || exit 0
 
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/komaros"
+mkdir -p "$LOG_DIR" 2>/dev/null || true
+LOG="$LOG_DIR/wallpaper.log"
+
+log() {
+    printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >>"$LOG" 2>/dev/null || true
+}
+
+set_prop() {
+    prop="$1"
+    value="$2"
+    kind="$3"
+    xfconf-query -c xfce4-desktop -p "$prop" -s "$value" 2>/dev/null \
+        || xfconf-query -c xfce4-desktop -p "$prop" -n -t "$kind" -s "$value" 2>/dev/null \
+        || true
+}
+
+apply_backdrop() {
+    prop="$1"
+    set_prop "$prop" "$WALLPAPER" string
+    style="${prop%last-image}image-style"
+    set_prop "$style" 5 int
+    log "applied $prop"
+}
+
+log "starting with $WALLPAPER"
+
+# xfdesktop creates the backdrop tree a moment after the session starts.
 props=""
 i=0
 while [ "$i" -lt 40 ]; do
     props="$(xfconf-query -c xfce4-desktop -l 2>/dev/null \
-        | grep -E '/backdrop/.*/workspace0/last-image$' || true)"
+        | grep -E '/backdrop/.*/workspace[0-9]+/last-image$' || true)"
     [ -n "$props" ] && break
     i=$((i + 1))
     sleep 0.5
 done
 
-[ -n "$props" ] || exit 0
+if [ -n "$props" ]; then
+    for prop in $props; do
+        apply_backdrop "$prop"
+    done
+fi
 
-for prop in $props; do
-    xfconf-query -c xfce4-desktop -p "$prop" -s "$WALLPAPER" 2>/dev/null || true
-    style_prop="${prop%last-image}image-style"
-    xfconf-query -c xfce4-desktop -p "$style_prop" -s 5 2>/dev/null || true
+# Even when xfdesktop already published properties, cover outputs it has not
+# seen yet (hotplug, a second monitor, or a fresh xfconf profile).
+outputs="$(xrandr --query 2>/dev/null | awk '/ connected/ {print $1}' || true)"
+if [ -z "$outputs" ]; then
+    outputs="monitor0 monitor1"
+fi
+for output in $outputs; do
+    case "$output" in
+        *[!A-Za-z0-9_.-]*) continue ;;
+    esac
+    apply_backdrop "/backdrop/screen0/monitor${output}/workspace0/last-image"
 done
 
+# Persist the choice for the next session. xfconf writes the property values
+# itself; this also protects against a session that exits before xfdesktop
+# flushes its channel.
+xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image \
+    -s "$WALLPAPER" 2>/dev/null || true
+
+xfdesktop --reload >/dev/null 2>&1 || true
+log "done"
 exit 0

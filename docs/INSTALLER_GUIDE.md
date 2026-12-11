@@ -59,6 +59,16 @@ The real run is refused outside Linux.
 8. Installs GRUB for the chosen firmware and updates it.
 9. Syncs and unmounts.
 
+## Calamares Live ISO
+
+The `KomarOS-Installer-x86_64.iso` boots into Calamares. The desktop launcher
+runs Calamares through `/usr/bin/komaros-install`, which tees the debug output
+to `~/.local/state/komaros/logs/installer-<timestamp>.log`, copies the
+Calamares session log and, after a failure, the journal and `dmesg`. A dialog
+points at the file, and **KomarOS Installer Logs** in the menu opens the newest
+log. If the X session itself dies, switch to a TTY (`Ctrl+Alt+F2`) and read the
+same path; the log survives until the live machine is rebooted.
+
 ## Safety
 
 - Exact `WIPE-<device>` token required; no wildcard or "all disks" mode.

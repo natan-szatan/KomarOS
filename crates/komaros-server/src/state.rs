@@ -37,6 +37,9 @@ pub struct AppState {
     pub tools: Arc<ToolManager>,
     pub memory: Arc<MemoryFacade>,
     pub sessions: Mutex<HashMap<String, SessionToken>>,
+    /// Serialises first-run account creation so two requests cannot both
+    /// become the administrator.
+    pub setup: Mutex<()>,
     pub throttle: komaros_core::auth::LoginThrottle,
     pub power: Mutex<PowerManager>,
     pub hardware: Mutex<Option<(Instant, ResourceSnapshot)>>,
@@ -78,6 +81,7 @@ impl AppState {
             tools,
             memory,
             sessions: Mutex::new(HashMap::new()),
+            setup: Mutex::new(()),
             throttle: Default::default(),
             power: Mutex::new(power),
             hardware: Mutex::new(None),
@@ -90,36 +94,33 @@ impl AppState {
         Ok(state)
     }
 
-    /// Create the first admin and the default agent roster. Idempotent.
+    /// Seed the default agent roster. The first administrator is created by
+    /// the panel's first-run setup instead of a random password the desktop
+    /// user cannot read. `KOMAROS_ADMIN_PASSWORD` is kept for unattended
+    /// installs and tests.
     fn seed_defaults(&self) -> Result<()> {
         if self.store.user_count()? == 0 {
-            let password = std::env::var("KOMAROS_ADMIN_PASSWORD")
-                .ok()
-                .filter(|p| p.len() >= 8)
-                .unwrap_or_else(komaros_core::auth::random_password);
-            let hash = komaros_core::auth::hash_password(&password)?;
-            let user = UserRecord {
-                id: komaros_core::ids::new_id("usr"),
-                username: "admin".into(),
-                password_hash: hash,
-                role: "admin".into(),
-                created_at: chrono::Utc::now().to_rfc3339(),
-                last_login: None,
-                failed_attempts: 0,
-                locked_until: None,
-            };
-            self.store.create_user(&user)?;
-            if std::env::var("KOMAROS_ADMIN_PASSWORD").is_err() {
-                let path = komaros_core::auth::write_bootstrap_credentials(
-                    &self.paths.home,
-                    "admin",
-                    &password,
-                )?;
-                eprintln!(
-                    "\nKomarOS: created the admin account. Password written to {}\n\
-                     Log in at http://127.0.0.1:{}/ and delete that file afterwards.\n",
-                    path.display(),
-                    self.config.read().unwrap().server.port
+            if let Ok(password) = std::env::var("KOMAROS_ADMIN_PASSWORD") {
+                if password.len() >= 8 {
+                    let hash = komaros_core::auth::hash_password(&password)?;
+                    self.store.create_user(&UserRecord {
+                        id: komaros_core::ids::new_id("usr"),
+                        username: "admin".into(),
+                        password_hash: hash,
+                        role: "admin".into(),
+                        created_at: chrono::Utc::now().to_rfc3339(),
+                        last_login: None,
+                        failed_attempts: 0,
+                        locked_until: None,
+                    })?;
+                } else {
+                    tracing::warn!(
+                        "KOMAROS_ADMIN_PASSWORD is shorter than 8 characters; first-run setup is required"
+                    );
+                }
+            } else {
+                tracing::info!(
+                    "no users exist; the panel will offer first-run administrator registration"
                 );
             }
         }

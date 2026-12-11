@@ -35,10 +35,10 @@ sudo systemctl daemon-reload && sudo systemctl enable --now komarosd
 
 ## First start
 
-- The daemon writes `bootstrap-credentials.txt` in `/var/lib/komaros` with a
-  random admin password (or use `KOMAROS_ADMIN_PASSWORD` before the first start).
-- The panel binds to `127.0.0.1:8080` by default. Log in, change the password,
-  delete the credentials file.
+- On first start the panel offers first-run administrator registration. For an
+  unattended install, set `KOMAROS_ADMIN_PASSWORD` before the first start to
+  pre-create `admin`; no random password file is written.
+- The panel binds to `127.0.0.1:8080` by default.
 - `komaros doctor` reports configuration, database, backends, hardware and tools.
 
 ## Configuration

@@ -8,7 +8,9 @@ BASE="http://127.0.0.1:8080"
 
 if command -v systemctl >/dev/null 2>&1; then
     if ! systemctl is-active --quiet komaros.service; then
-        systemctl start komaros.service 2>/dev/null || true
+        systemctl start komaros.service 2>/dev/null \
+            || sudo -n systemctl start komaros.service 2>/dev/null \
+            || true
     fi
 fi
 

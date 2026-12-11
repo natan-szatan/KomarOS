@@ -12,20 +12,24 @@ set -eu
 log() { printf '[komaros-finalize] %s\n' "$*"; }
 
 log "preparing KomarOS paths"
-install -d -m 0750 /etc/komaros /var/lib/komaros /var/log/komaros
+install -d -m 0755 /etc/komaros /var/lib/komaros /var/log/komaros
 install -d -m 0750 /var/lib/komaros/models /var/lib/komaros/skills /var/lib/komaros/plugins
 install -d -m 0750 /var/lib/komaros/backups /var/lib/komaros/workspace
 
 if [ ! -f /etc/komaros/komaros.toml ]; then
     if [ -f /usr/share/komaros/komaros.toml.default ]; then
-        install -m 0660 /usr/share/komaros/komaros.toml.default /etc/komaros/komaros.toml
+        install -m 0664 /usr/share/komaros/komaros.toml.default /etc/komaros/komaros.toml
     else
         /usr/bin/komaros config init-linux --path /etc/komaros/komaros.toml || true
     fi
 fi
 chown root:komaros /etc/komaros /etc/komaros/komaros.toml 2>/dev/null || true
-chmod 0750 /etc/komaros 2>/dev/null || true
-chmod 0660 /etc/komaros/komaros.toml 2>/dev/null || true
+chmod 0755 /etc/komaros 2>/dev/null || true
+chmod 0664 /etc/komaros/komaros.toml 2>/dev/null || true
+# Live media tracks pre-releases; an installed system follows stable releases.
+if [ -f /etc/komaros/komaros.toml ]; then
+    sed -i 's#^channel = .*#channel = "stable"#' /etc/komaros/komaros.toml 2>/dev/null || true
+fi
 chown -R komaros:komaros /var/lib/komaros /var/log/komaros 2>/dev/null || true
 
 log "removing live-session identity"
@@ -43,6 +47,8 @@ rm -f /etc/lightdm/lightdm.conf.d/50-komaros-live.conf
 rm -f /etc/xdg/autostart/calamares-installer.desktop
 rm -f /etc/xdg/autostart/calamares.desktop
 rm -f /etc/xdg/autostart/komaros-panel.desktop
+rm -f /etc/xdg/autostart/komaros-firstrun.desktop
+rm -f /etc/xdg/autostart/komaros-live-update.desktop
 rm -rf /opt/komaros/packages
 rm -f /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null || true
 
@@ -54,6 +60,10 @@ systemctl unmask komaros-firstboot.service >/dev/null 2>&1 || true
 systemctl enable komaros-firstboot.service >/dev/null 2>&1 || true
 systemctl enable komaros.service >/dev/null 2>&1 || true
 systemctl enable komaros-update.timer >/dev/null 2>&1 || true
+if [ -x /opt/komaros/llama/llama-server ] && \
+   [ -f /opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf ]; then
+    systemctl enable komaros-llama.service >/dev/null 2>&1 || true
+fi
 systemctl enable NetworkManager.service >/dev/null 2>&1 || true
 systemctl enable lightdm.service >/dev/null 2>&1 || true
 systemctl enable serial-getty@ttyS0.service >/dev/null 2>&1 || true

@@ -30,6 +30,7 @@ fn write_json<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), String>
 
 /// Query the update source and persist the result for the panel and the timer.
 pub fn check(paths: &AppPaths) -> Result<(), String> {
+    paths.ensure().map_err(|e| e.to_string())?;
     let config = config(paths);
     let result = updates::check_with_config(komaros_core::VERSION, &config.updates)
         .map_err(|e| e.to_string())?;
@@ -42,6 +43,8 @@ pub fn check(paths: &AppPaths) -> Result<(), String> {
         "notes": info.notes,
         "download_url": info.download_url,
         "sha256": info.sha256,
+        "iso_url": info.iso_url,
+        "iso_sha256": info.iso_sha256,
         "checked_from": info.checked_from,
         "source": config.updates.source,
         "signature_verified": result.signed,
@@ -74,6 +77,7 @@ pub fn check(paths: &AppPaths) -> Result<(), String> {
 
 /// Download and verify the artifact announced by the last successful check.
 pub fn download(paths: &AppPaths) -> Result<(), String> {
+    paths.ensure().map_err(|e| e.to_string())?;
     let raw = std::fs::read_to_string(status_path(paths))
         .map_err(|_| "run `komaros update --check` first".to_string())?;
     let state: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
@@ -96,6 +100,8 @@ pub fn download(paths: &AppPaths) -> Result<(), String> {
             .as_str()
             .unwrap_or_default()
             .to_string(),
+        iso_url: state["iso_url"].as_str().unwrap_or_default().to_string(),
+        iso_sha256: state["iso_sha256"].as_str().unwrap_or_default().to_string(),
     };
     let downloaded = updates::download_verified(paths, &info).map_err(|e| e.to_string())?;
     let record = serde_json::json!({

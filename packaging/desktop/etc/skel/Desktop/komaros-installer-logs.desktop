@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Installer Logs
+Name[pl]=Logi instalatora KomarOS
+Comment=Open the last Calamares installer log
+Comment[pl]=Otwórz ostatni log instalatora Calamares
+Exec=/usr/bin/komaros-installer-logs
+Icon=text-x-generic
+Terminal=false
+Categories=System;
+Keywords=installer;log;calamares;diagnostics;
+StartupNotify=false
