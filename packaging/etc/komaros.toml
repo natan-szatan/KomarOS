@@ -14,10 +14,10 @@ request_timeout_secs = 600
 rate_limit_per_minute = 240
 
 [ai]
-default_backend = "ollama"
-default_model = ""
+default_backend = "llamacpp"
+default_model = "qwen3-0.6b-instruct"
 compute_mode = "AUTO"
-context_tokens = 8192
+context_tokens = 4096
 max_tokens = 1024
 temperature = 0.7
 keep_alive_secs = 300
@@ -99,7 +99,7 @@ endpoint = "http://127.0.0.1:11434"
 [[ai.backends]]
 id = "llamacpp"
 kind = "openai"
-enabled = false
+enabled = true
 endpoint = "http://127.0.0.1:8082"
 
 [[ai.backends]]

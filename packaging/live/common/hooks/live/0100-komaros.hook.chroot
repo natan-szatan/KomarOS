@@ -36,30 +36,40 @@ if ! getent group autologin >/dev/null 2>&1; then
     addgroup --system autologin
 fi
 if ! id "$LIVE_USER" >/dev/null 2>&1; then
-    useradd -m -s /bin/bash -G sudo,autologin "$LIVE_USER"
+    useradd -m -s /bin/bash -G sudo,autologin,audio,video,plugdev,netdev "$LIVE_USER"
     echo "$LIVE_USER:$LIVE_USER" | chpasswd
     echo "$LIVE_USER ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/90-komaros-live
     chmod 0440 /etc/sudoers.d/90-komaros-live
 else
-    usermod -aG sudo,autologin "$LIVE_USER"
+    usermod -aG sudo,autologin,audio,video,plugdev,netdev "$LIVE_USER"
 fi
 
 install -d -o komaros -g komaros -m 0750 /var/lib/komaros /var/log/komaros
 install -d -m 0755 /etc/komaros
 if [ ! -f /etc/komaros/komaros.toml ]; then
-    install -m 0660 -o root -g komaros /usr/share/komaros/komaros.toml.default /etc/komaros/komaros.toml
+    install -m 0664 -o root -g komaros /usr/share/komaros/komaros.toml.default /etc/komaros/komaros.toml
 fi
 chown root:komaros /etc/komaros/komaros.toml 2>/dev/null || true
-chmod 0660 /etc/komaros/komaros.toml 2>/dev/null || true
+chmod 0664 /etc/komaros/komaros.toml 2>/dev/null || true
 # On live media the updater points at this project so `komaros update --check`
 # (and the live-update helper) can offer the newest release.
 sed -i 's#^source = .*#source = "github"#' /etc/komaros/komaros.toml
 sed -i 's#^repo = .*#repo = "natan-szatan/KomarOS"#' /etc/komaros/komaros.toml
+# Releases stay marked as pre-releases until an installed system has been
+# verified, so live media tracks the beta channel.
+sed -i 's#^channel = .*#channel = "beta"#' /etc/komaros/komaros.toml
 
 # Live sessions do not run the first-boot wizard; it belongs to installed systems.
 systemctl mask komaros-firstboot.service >/dev/null 2>&1 || true
 systemctl enable komaros.service >/dev/null 2>&1 || true
 systemctl enable komaros-update.timer >/dev/null 2>&1 || true
+# The bundled model makes the local chat work fully offline. Only enable the
+# unit when both the server and the weights are present (test builds may omit
+# them).
+if [ -x /opt/komaros/llama/llama-server ] && \
+   [ -f /opt/komaros/models/qwen2.5-0.5b-instruct-q4_k_m.gguf ]; then
+    systemctl enable komaros-llama.service >/dev/null 2>&1 || true
+fi
 
 # Calamares configuration and branding (owned by the ISO, not by the deb).
 # The build script stages them under /opt/komaros/calamares because this hook
@@ -72,17 +82,22 @@ if [ -f /usr/lib/komaros/calamares-finalize.sh ]; then
     chmod 0755 /usr/lib/komaros/calamares-finalize.sh
 fi
 
-# The live install entry starts Calamares (it unpacks this ISO). The .deb
-# desktop entry starts the CLI planner and remains valid on a normal Debian.
+# The live install entry starts Calamares through a wrapper that keeps a log
+# and reports failures with a dialog. The .deb desktop entry starts the CLI
+# planner and remains valid on a normal Debian.
 cat > /usr/share/applications/komaros-installer.desktop <<'DESK'
 [Desktop Entry]
 Type=Application
 Name=Install KomarOS
+Name[pl]=Zainstaluj KomarOS
 Comment=Install KomarOS on this computer
-Exec=sudo -E calamares
+Comment[pl]=Zainstaluj KomarOS na tym komputerze
+Exec=/usr/bin/komaros-install
 Icon=komaros-installer
 Terminal=false
 Categories=System;
+Keywords=install;disk;komaros;
+StartupNotify=true
 DESK
 chmod 0644 /usr/share/applications/komaros-installer.desktop
 
@@ -115,25 +130,27 @@ rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
 rm -rf /var/lib/komaros/* 2>/dev/null || true
 install -d -o komaros -g komaros -m 0750 /var/lib/komaros
 
-# Desktop icons for the live user.
+# Desktop icons for the live user. Trust is applied again at runtime by
+# komaros-desktop-trust: GVFS metadata cannot be written from a chroot.
 install -d -o "$LIVE_USER" -g "$LIVE_USER" -m 0755 "/home/$LIVE_USER/Desktop"
-for entry in komaros-control-center komaros-installer komaros-terminal komaros-hardware; do
+for entry in komaros-chat komaros-control-center komaros-installer komaros-terminal \
+             komaros-hardware komaros-wallpapers komaros-update komaros-installer-logs; do
     if [ -f "/usr/share/applications/$entry.desktop" ]; then
         cp "/usr/share/applications/$entry.desktop" "/home/$LIVE_USER/Desktop/$entry.desktop"
         chown "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/Desktop/$entry.desktop"
         chmod 0755 "/home/$LIVE_USER/Desktop/$entry.desktop"
-        # Mark the launcher trusted so XFCE runs it without the
-        # "untrusted application launcher" dialog.
-        gio set "/home/$LIVE_USER/Desktop/$entry.desktop" metadata::trusted true 2>/dev/null || true
     fi
 done
 
-# XFCE wallpaper for the live user (the skel copy covers newly created users).
-if [ -f /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml ]; then
-    install -d -o "$LIVE_USER" -g "$LIVE_USER" -m 0755 "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml"
-    cp /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml \
-        "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
-    chown -R "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.config"
-fi
+# XFCE settings, wallpaper and theme. Monitor names differ between machines,
+# so the desktop channel is only a fallback; komaros-wallpaper applies the
+# image for the real outputs at session start.
+install -d -o "$LIVE_USER" -g "$LIVE_USER" -m 0755 "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml"
+for channel in xfce4-desktop xsettings xfwm4 xfce4-power-manager; do
+    src="/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/$channel.xml"
+    [ -f "$src" ] || continue
+    cp "$src" "/home/$LIVE_USER/.config/xfce4/xfconf/xfce-perchannel-xml/$channel.xml"
+done
+chown -R "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER/.config"
 
 log "live configuration complete"

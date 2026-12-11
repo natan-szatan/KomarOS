@@ -1,0 +1,50 @@
+#!/bin/sh
+# Make the KomarOS desktop launchers trusted in the running XFCE session.
+#
+# The executable bit alone is not enough for xfdesktop: Thunar checks the
+# GVFS metadata key `metadata::trusted`, which cannot be written correctly in
+# a build chroot (no session bus, and the metadata database is inode-bound).
+# This helper runs after login, copies any missing launchers and marks them
+# trusted, retrying while gvfsd-metadata comes up.
+set -eu
+
+DESKTOP="$HOME/Desktop"
+[ -d "$DESKTOP" ] || exit 0
+command -v gio >/dev/null 2>&1 || exit 0
+
+APPS="/usr/share/applications"
+LAUNCHERS="komaros-chat komaros-control-center komaros-installer komaros-terminal komaros-hardware komaros-wallpapers komaros-update komaros-installer-logs"
+
+for name in $LAUNCHERS; do
+    src="$APPS/$name.desktop"
+    dst="$DESKTOP/$name.desktop"
+    [ -f "$src" ] || continue
+    if [ ! -f "$dst" ]; then
+        cp "$src" "$dst" 2>/dev/null || true
+    fi
+    chmod 0755 "$dst" 2>/dev/null || true
+done
+
+trusted() {
+    gio info -a metadata::trusted "$1" 2>/dev/null | grep -q 'metadata::trusted: true'
+}
+
+i=0
+while [ "$i" -lt 20 ]; do
+    pending=0
+    for file in "$DESKTOP"/*.desktop; do
+        [ -f "$file" ] || continue
+        chmod 0755 "$file" 2>/dev/null || true
+        if ! trusted "$file"; then
+            gio set "$file" metadata::trusted true 2>/dev/null || true
+            trusted "$file" || pending=1
+        fi
+    done
+    [ "$pending" -eq 0 ] && break
+    i=$((i + 1))
+    sleep 1
+done
+
+# xfdesktop caches the icons; ask it to reread the directory once.
+xfdesktop --reload >/dev/null 2>&1 || true
+exit 0

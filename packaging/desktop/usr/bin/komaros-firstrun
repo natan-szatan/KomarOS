@@ -1,0 +1,22 @@
+#!/bin/sh
+# On live media, open the panel once so the first-run account setup is
+# impossible to miss. Installed systems never see this: the live medium check
+# fails after installation and their user has no marker file.
+set -eu
+
+[ -d /run/live/medium ] || exit 0
+command -v curl >/dev/null 2>&1 || exit 0
+
+MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/komaros/firstrun-shown"
+[ -f "$MARKER" ] && exit 0
+
+for _ in $(seq 1 40); do
+    if curl -fsS --max-time 1 http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+
+mkdir -p "$(dirname "$MARKER")" 2>/dev/null || true
+: >"$MARKER" 2>/dev/null || true
+exec /usr/bin/komaros-open-panel /

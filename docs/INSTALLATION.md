@@ -52,7 +52,8 @@ The package:
 5. leaves model downloads to the user.
 
 The daemon binds to `127.0.0.1:8080` and requires authentication. On first start
-it writes `bootstrap-credentials.txt` in `/var/lib/komaros`.
+the panel offers first-run administrator registration; `KOMAROS_ADMIN_PASSWORD`
+can pre-create `admin` for unattended installs.
 
 ## Full-system install
 

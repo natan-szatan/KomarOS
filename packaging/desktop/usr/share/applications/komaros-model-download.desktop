@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Model Download
+Name[pl]=Pobierz model KomarOS
+Comment=Download a small CPU model (Polish/English) for the local chat
+Comment[pl]=Pobierz mały model CPU (polski/angielski) do lokalnego czatu
+Exec=/usr/bin/komaros-fetch-model
+Icon=komaros-ai
+Terminal=true
+Categories=Utility;

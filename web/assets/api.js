@@ -163,6 +163,17 @@ export function errorMessage(err) {
   return String(err || "Nieznany błąd");
 }
 
+export function authStatus() {
+  return request("/api/auth/status", { auth: false });
+}
+
+export function setupAccount(username, password) {
+  return request("/api/auth/setup", {
+    method: "POST", auth: false,
+    body: { username, password },
+  });
+}
+
 export function login(username, password) {
   return request("/api/auth/login", {
     method: "POST", auth: false,

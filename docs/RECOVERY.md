@@ -85,11 +85,11 @@ sudo systemctl stop komaros
 sudo -u komaros sqlite3 /var/lib/komaros/komaros.db \
   "DELETE FROM users WHERE username='admin';"
 sudo systemctl start komaros
-# a new bootstrap password is written on first start only if no users exist
+# with no users left, the panel offers first-run administrator registration again
 ```
 
-If other users exist, create a new admin through the installer/first boot or
-reset the password hash from a backup.
+If other users exist, create a new admin through the panel or reset the password
+hash from a backup.
 
 ## Restore a backup
 

@@ -1,0 +1,30 @@
+[Unit]
+Description=KomarOS local CPU model (llama.cpp server)
+Documentation=file:/usr/share/doc/komaros/README.md
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=komaros
+Group=komaros
+ExecStart=/opt/komaros/llama/llama-server \
+    --model /opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf \
+    --alias qwen3-0.6b-instruct \
+    --host 127.0.0.1 \
+    --port 8082 \
+    --ctx-size 4096 \
+    --reasoning off \
+    --jinja
+Restart=on-failure
+RestartSec=3
+# The model and binary are read-only system files; the server needs no state.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/komaros
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

@@ -21,11 +21,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libssl-dev \
-            dpkg-dev fakeroot file curl
+            dpkg-dev fakeroot file curl cmake git
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build binaries
         run: cargo build --release --workspace --locked
+      - name: Build llama.cpp server
+        run: packaging/model/build-llama.sh
       - name: Build .deb packages
         run: packaging/debian/build-deb.sh --no-appimage
       - name: Checksums
@@ -83,7 +85,7 @@ jobs:
           sudo apt-get install -y live-build debootstrap squashfs-tools xorriso \
             grub-pc-bin grub-efi-amd64-bin grub2-common mtools dosfstools rsync \
             build-essential pkg-config libssl-dev dpkg-dev fakeroot file curl \
-            debian-archive-keyring
+            cmake git debian-archive-keyring
       - name: Use Debian 12 live-build
         # Ubuntu ships a newer live-build whose archive handling does not work
         # for bookworm (wrong Contents URL, retired security suite).
@@ -98,12 +100,58 @@ jobs:
         run: |
           cargo build --release --workspace --locked
           packaging/debian/build-deb.sh --no-appimage
+      - name: Fetch the bundled CPU model
+        run: packaging/model/fetch-gguf.sh
+      - name: Build llama.cpp server
+        run: packaging/model/build-llama.sh
+      - name: Smoke-test the model in Polish and English
+        run: |
+          set -e
+          dist/model/llama-server \
+            --model dist/model/qwen3-0.6b-instruct-q4_k_m.gguf \
+            --alias qwen3-0.6b-instruct --host 127.0.0.1 --port 8082 \
+            --ctx-size 1024 --threads 2 --reasoning off --jinja >/tmp/llama.log 2>&1 &
+          server=$!
+          trap 'kill $server 2>/dev/null || true' EXIT
+          for _ in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8082/v1/models >/dev/null 2>&1 && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8082/v1/chat/completions \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"qwen3-0.6b-instruct","max_tokens":48,"temperature":0,"messages":[{"role":"user","content":"Odpowiedz po polsku jednym krótkim zdaniem: co to jest lokalny model AI?"}]}' \
+            > /tmp/pl.json
+          curl -fsS http://127.0.0.1:8082/v1/chat/completions \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"qwen3-0.6b-instruct","max_tokens":48,"temperature":0,"messages":[{"role":"user","content":"Answer in English in one short sentence: what is an offline AI model?"}]}' \
+            > /tmp/en.json
+          python3 - <<'PY'
+          import json
+          for name in ("pl", "en"):
+              body = json.load(open(f"/tmp/{name}.json", encoding="utf-8"))
+              text = body["choices"][0]["message"]["content"].strip()
+              print(name, "->", text)
+              assert text, f"{name} response is empty"
+          PY
+          kill $server 2>/dev/null || true
+          trap - EXIT
       - name: Build ISOs
         run: sudo packaging/iso/build-iso.sh
       - name: Validate
         run: |
           scripts/iso/validate-iso.sh dist/iso/KomarOS-Live-x86_64.iso
           scripts/iso/validate-iso.sh dist/iso/KomarOS-Installer-x86_64.iso
+      - name: Check GitHub release asset limit
+        run: |
+          limit=$((2 * 1024 * 1024 * 1024))
+          for image in dist/iso/*.iso; do
+            size=$(stat -c%s "$image")
+            echo "$image: $size bytes"
+            if [ "$size" -gt "$limit" ]; then
+              echo "error: $image exceeds the 2 GiB GitHub release asset limit" >&2
+              exit 1
+            fi
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: isos
@@ -144,9 +192,11 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           DEB=$(ls dist/release/komaros_${VERSION}_amd64.deb)
           APPIMAGE=$(ls dist/release/komaros-installer-x86_64.AppImage || true)
+          ISO=$(ls dist/release/KomarOS-Live-x86_64.iso || true)
           python3 scripts/release/update-sign.py manifest \
             --version "$VERSION" --channel stable --deb "$DEB" \
             ${APPIMAGE:+--appimage "$APPIMAGE"} \
+            ${ISO:+--iso "$ISO"} \
             --key "$RUNNER_TEMP/update-key.pem" \
             --out dist/release --notes-file CHANGELOG.md \
             --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"

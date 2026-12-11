@@ -1,25 +1,130 @@
-#!/bin/sh
-# On live media, check for a newer KomarOS release and offer to open it.
-# This is intentionally separate from the package updater: a live image updates
-# by downloading the newest ISO, not by replacing in-RAM binaries.
-set -eu
+#!/bin/bash
+# KomarOS live-media update helper.
+#
+# A live session cannot replace its own kernel or root filesystem in RAM, so an
+# update means: check the signed release feed, download the newest Live ISO,
+# verify its SHA-256, and tell the user to write it to a USB stick.
+#
+#   komaros-live-update            quiet autostart check
+#   komaros-live-update --manual   user opened it from the menu
+set -uo pipefail
 
+MANUAL=0
+[ "${1:-}" = "--manual" ] && MANUAL=1
 command -v komaros >/dev/null 2>&1 || exit 0
-command -v zenity >/dev/null 2>&1 || exit 0
+command -v zenity >/dev/null 2>&1 || { [ "$MANUAL" -eq 1 ] && echo "zenity is required" >&2; exit 1; }
 
-sleep 10
+# The ISO download workflow only makes sense on live media. Installed systems
+# update the application from the panel instead.
+if [ ! -d /run/live/medium ]; then
+    if [ "$MANUAL" -eq 1 ]; then
+        zenity --info --title="KomarOS — aktualizacje" \
+            --text="Ten program aktualizuje obraz Live. Zainstalowany system aktualizuje aplikację w panelu (Aktualizacje)." \
+            --width=560 2>/dev/null || true
+    fi
+    exit 0
+fi
 
-out="$(komaros update --check 2>&1)" || exit 0
+[ "$MANUAL" -eq 0 ] && sleep 10
+
+if ! out="$(komaros update --check 2>&1)"; then
+    if [ "$MANUAL" -eq 1 ]; then
+        zenity --error --title="KomarOS — aktualizacje" \
+            --text="Nie udało się sprawdzić aktualizacji.\n\n$out" --width=620 2>/dev/null || true
+    fi
+    exit 0
+fi
+
+STATUS="${XDG_DATA_HOME:-$HOME/.local/share}/komaros/update-status.json"
+[ -f "$STATUS" ] || STATUS="/var/lib/komaros/update-status.json"
+
+json_value() {
+    key="$1"
+    [ -f "$STATUS" ] || return 0
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$STATUS" "$key" <<'PY' 2>/dev/null || true
+import json, sys
+try:
+    data = json.load(open(sys.argv[1], encoding="utf-8"))
+    value = data.get(sys.argv[2], "")
+    if isinstance(value, bool):
+        print("true" if value else "false")
+    elif value is not None:
+        print(value)
+except Exception:
+    pass
+PY
+    else
+        sed -n "s/.*\"$key\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p" "$STATUS" | head -n1
+    fi
+}
+
+available="$(json_value available)"
+latest="$(json_value latest)"
+current="$(json_value current)"
+iso_url="$(json_value iso_url)"
+iso_sha="$(json_value iso_sha256)"
 
 case "$out" in
-    *"update available"*)
-        version="$(printf '%s\n' "$out" | sed -n 's/.*-> \([0-9][0-9.]*\).*/\1/p')"
-        [ -n "$version" ] || exit 0
-        if zenity --question --title "KomarOS" \
-            --text "Dostępna jest nowsza wersja instalatora: $version.\nOtworzyć stronę wydania, aby pobrać nowy obraz?"; then
-            xdg-open "https://github.com/natan-szatan/KomarOS/releases" 2>/dev/null || true
-        fi
-        ;;
+    *"update available"*) available="true" ;;
 esac
 
+if [ "$available" != "true" ]; then
+    if [ "$MANUAL" -eq 1 ]; then
+        zenity --info --title="KomarOS — aktualizacje" \
+            --text="Masz najnowszą wersję live: ${current:-$(komaros --version 2>/dev/null | awk '{print $NF}')}." \
+            --width=480 2>/dev/null || true
+    fi
+    exit 0
+fi
+
+text="Dostępna jest nowsza wersja KomarOS: ${current:-?} → ${latest:-?}.\n\nPobrany zostanie obraz Live ISO. Po weryfikacji zapiszesz go na nowy nośnik USB (np. balenaEtcher lub dd)."
+if [ -z "$iso_url" ]; then
+    text="$text\n\nTo wydanie nie publikuje jeszcze obrazu ISO; otworzę stronę wydania."
+fi
+
+if ! zenity --question --title="KomarOS — nowa wersja" --text="$text" \
+    --ok-label="Pobierz" --cancel-label="Później" --width=620 2>/dev/null; then
+    exit 0
+fi
+
+if [ -z "$iso_url" ]; then
+    xdg-open "https://github.com/natan-szatan/KomarOS/releases" 2>/dev/null || true
+    exit 0
+fi
+
+DEST="${XDG_DOWNLOAD_DIR:-$HOME/Downloads}"
+mkdir -p "$DEST" 2>/dev/null || true
+FILE="$DEST/KomarOS-Live-${latest}-x86_64.iso"
+
+if ! command -v curl >/dev/null 2>&1; then
+    zenity --error --title="KomarOS" --text="Brak programu curl; nie można pobrać obrazu." 2>/dev/null || true
+    exit 1
+fi
+
+if ! curl -fL --retry 3 --progress-bar -o "$FILE" "$iso_url" 2>/dev/null \
+    | zenity --progress --pulsate --auto-close --no-cancel \
+        --title="KomarOS — pobieranie" \
+        --text="Pobieram KomarOS $latest…\n\n$FILE" --width=620 2>/dev/null; then
+    rm -f "$FILE" 2>/dev/null || true
+    zenity --error --title="KomarOS" --text="Pobieranie nie udało się.\nSpróbuj ponownie lub otwórz stronę wydania." 2>/dev/null || true
+    exit 1
+fi
+
+if [ -n "$iso_sha" ]; then
+    if ! printf '%s  %s\n' "$iso_sha" "$FILE" | sha256sum -c - >/dev/null 2>&1; then
+        rm -f "$FILE" 2>/dev/null || true
+        zenity --error --title="KomarOS" \
+            --text="Suma SHA-256 nie zgadza się. Plik został usunięty; pobierz go ponownie ze strony wydania." 2>/dev/null || true
+        exit 1
+    fi
+    verified="Suma SHA-256 została zweryfikowana."
+else
+    verified="Wydanie nie zawiera sumy SHA-256 dla ISO; sprawdź plik na stronie wydania."
+fi
+
+zenity --info --title="KomarOS — gotowe" \
+    --text="Pobrano obraz:\n$FILE\n\n$verified\n\nZapisz go na nośniku USB (balenaEtcher lub dd), uruchom komputer z USB i uruchom ponownie instalator." \
+    --width=680 2>/dev/null || true
+xdg-open "$DEST" 2>/dev/null || true
 exit 0

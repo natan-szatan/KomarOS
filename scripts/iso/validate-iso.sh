@@ -77,7 +77,19 @@ required=(
   /usr/share/backgrounds/komaros/wallpaper-default.png
   /usr/share/applications/komaros-control-center.desktop
   /usr/share/applications/komaros-installer.desktop
+  /usr/share/applications/komaros-chat.desktop
+  /usr/share/applications/komaros-wallpapers.desktop
+  /usr/bin/komaros-wallpaper
+  /usr/bin/komaros-wallpapers
+  /usr/bin/komaros-desktop-trust
+  /usr/bin/komaros-install
+  /usr/bin/komaros-installer-logs
+  /etc/xdg/mimeapps.list
+  /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
   /usr/share/plymouth/themes/komaros/komaros.plymouth
+  /usr/lib/systemd/system/komaros-llama.service
+  /opt/komaros/llama/llama-server
+  /opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf
   /usr/share/grub/themes/komaros/theme.txt
   /usr/lib/systemd/system/komaros.service
   /usr/lib/systemd/system/komaros-firstboot.service

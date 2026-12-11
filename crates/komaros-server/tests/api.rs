@@ -171,6 +171,65 @@ async fn login_flow_creates_a_session_token() {
 }
 
 #[tokio::test]
+async fn first_run_setup_creates_admin_and_session() {
+    let server = spawn_server().await;
+
+    let status = client()
+        .get(format!("{}/api/auth/status", server.base))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(status.status(), 200);
+    let status: Value = status.json().await.unwrap();
+    assert_eq!(status["setup_required"], true, "{status}");
+    assert_eq!(status["user_count"], 0);
+
+    let resp = client()
+        .post(format!("{}/api/auth/setup", server.base))
+        .json(&json!({"username":"natan","password":"komaros-live"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 200);
+    let body: Value = resp.json().await.unwrap();
+    assert_eq!(body["role"], "admin");
+    let token = body["token"].as_str().unwrap().to_string();
+    assert!(token.starts_with("kss_"));
+
+    let me = client()
+        .get(format!("{}/api/auth/me", server.base))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(me.status(), 200);
+    let me: Value = me.json().await.unwrap();
+    assert_eq!(me["principal"]["name"], "natan");
+    assert!(me["principal"]["level"]
+        .as_str()
+        .unwrap()
+        .eq_ignore_ascii_case("admin"));
+
+    // Setup is a one-shot door: a second call must not add another admin.
+    let again = client()
+        .post(format!("{}/api/auth/setup", server.base))
+        .json(&json!({"username":"intruder","password":"komaros-live"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(again.status(), 409);
+
+    let status = client()
+        .get(format!("{}/api/auth/status", server.base))
+        .send()
+        .await
+        .unwrap();
+    let status: Value = status.json().await.unwrap();
+    assert_eq!(status["setup_required"], false);
+    assert_eq!(status["user_count"], 1);
+}
+
+#[tokio::test]
 async fn chat_completion_runs_on_the_local_mock_backend() {
     let server = spawn_server().await;
     let (status, body) = post(

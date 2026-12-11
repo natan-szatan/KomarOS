@@ -89,8 +89,8 @@ komaros doctor
 
 The package creates the `komaros` service user, installs the default
 configuration only if none exists, enables the services and starts the daemon
-outside chroot installs. On first start it writes
-`/var/lib/komaros/bootstrap-credentials.txt`.
+outside chroot installs. On first start the panel offers first-run
+administrator registration; no random password is written.
 
 ### ISO
 

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Wallpapers
+Name[pl]=Tapety KomarOS
+Comment=Choose a KomarOS wallpaper
+Comment[pl]=Wybierz tapetę KomarOS
+Exec=/usr/bin/komaros-wallpapers
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=wallpaper;background;tapeta;
+StartupNotify=true

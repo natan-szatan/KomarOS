@@ -60,8 +60,8 @@ komaros models pull llama3.1:8b         # or import a GGUF
 komaros models activate llama3.1:8b --backend ollama
 ```
 
-Open the panel, log in as the admin created on first start, change the password,
-delete `bootstrap-credentials.txt`, and configure backups.
+Open the panel and create the administrator account on first start; the account
+is local to this machine. Configure backups afterwards.
 
 ## Updates
 

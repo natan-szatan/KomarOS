@@ -100,6 +100,16 @@ def manifest(args):
         else:
             print(f"warning: AppImage not found, not listed: {app}", file=sys.stderr)
 
+    iso = None
+    if args.iso:
+        image = os.path.abspath(args.iso)
+        if os.path.exists(image):
+            iso = image
+            entry["iso_url"] = f"{base}/{os.path.basename(image)}"
+            entry["iso_sha256"] = sha256(image)
+        else:
+            print(f"warning: Live ISO not found, not listed: {image}", file=sys.stderr)
+
     body = json.dumps(entry, indent=2, ensure_ascii=False).encode()
     with open(args.key, "rb") as fh:
         key = serialization.load_pem_private_key(fh.read(), password=None)
@@ -116,6 +126,8 @@ def manifest(args):
     sums = [f"{entry['sha256']}  {deb_name}"]
     if appimage:
         sums.append(f"{entry['appimage_sha256']}  {os.path.basename(appimage)}")
+    if iso:
+        sums.append(f"{entry['iso_sha256']}  {os.path.basename(iso)}")
     with open(os.path.join(out, "SHA256SUMS"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(sums) + "\n")
 
@@ -138,6 +150,7 @@ def main():
     p.add_argument("--channel", default="stable")
     p.add_argument("--deb", required=True)
     p.add_argument("--appimage")
+    p.add_argument("--iso", help="Live ISO to publish in the signed manifest")
     p.add_argument("--key", required=True)
     p.add_argument("--out", default="dist/release")
     p.add_argument("--notes-file")

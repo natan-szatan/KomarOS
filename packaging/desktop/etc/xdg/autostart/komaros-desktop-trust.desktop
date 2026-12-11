@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Desktop Trust
+Comment=Mark the KomarOS desktop launchers as trusted
+Exec=/usr/bin/komaros-desktop-trust
+Terminal=false
+NoDisplay=true
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Live Update
+Name[pl]=Aktualizacja KomarOS Live
+Comment=Check for a newer KomarOS release and download the Live ISO
+Comment[pl]=Sprawdź nowsze wydanie KomarOS i pobierz obraz Live ISO
+Exec=/usr/bin/komaros-live-update --manual
+Icon=system-software-update
+Terminal=false
+Categories=System;
+Keywords=update;upgrade;iso;release;
+StartupNotify=true

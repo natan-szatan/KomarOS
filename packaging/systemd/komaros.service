@@ -1,8 +1,8 @@
 [Unit]
 Description=KomarOS daemon (local AI, panel and API)
 Documentation=file:/usr/share/doc/komaros/README.md
-After=network-online.target
-Wants=network-online.target
+After=network-online.target komaros-llama.service
+Wants=network-online.target komaros-llama.service
 
 [Service]
 Type=simple

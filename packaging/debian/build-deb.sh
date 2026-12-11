@@ -67,6 +67,11 @@ stage_common() {
   install -m 0644 "$ROOT/packaging/systemd/komaros-firstboot.service" "$root/usr/lib/systemd/system/"
   install -m 0644 "$ROOT/packaging/systemd/komaros-update.service" "$root/usr/lib/systemd/system/"
   install -m 0644 "$ROOT/packaging/systemd/komaros-update.timer" "$root/usr/lib/systemd/system/"
+  install -m 0644 "$ROOT/packaging/systemd/komaros-llama.service" "$root/usr/lib/systemd/system/"
+  if [ -x "$ROOT/dist/model/llama-server" ]; then
+    install -d "$root/opt/komaros/llama"
+    install -m 0755 "$ROOT/dist/model/llama-server" "$root/opt/komaros/llama/llama-server"
+  fi
   install -m 0644 "$ROOT/packaging/sysusers/komaros.tmpfiles" "$root/usr/lib/tmpfiles.d/komaros.conf"
   install -m 0644 "$ROOT/packaging/sysusers/komaros.sysusers" "$root/usr/lib/sysusers.d/komaros.conf"
   install -m 0644 "$ROOT/packaging/etc/komaros.toml" "$root/etc/komaros/komaros.toml"
@@ -75,15 +80,22 @@ stage_common() {
   install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-open-panel" "$root/usr/bin/komaros-open-panel"
   install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-control-center" "$root/usr/bin/komaros-control-center"
   # XFCE names monitors after the real output, so the wallpaper is applied at
-  # session start instead of relying on a static xfconf file.
-  install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-wallpaper" "$root/usr/bin/komaros-wallpaper"
-  install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-fetch-model" "$root/usr/bin/komaros-fetch-model"
-  install -m 0755 "$ROOT/packaging/desktop/usr/bin/komaros-live-update" "$root/usr/bin/komaros-live-update"
+  # session start instead of relying on a static xfconf file. The launcher
+  # trust helper runs in the session because GVFS metadata cannot be written
+  # correctly inside a build chroot.
+  for tool in komaros-wallpaper komaros-wallpapers komaros-desktop-trust \
+              komaros-firstrun komaros-fetch-model komaros-live-update \
+              komaros-install komaros-installer-logs; do
+    install -m 0755 "$ROOT/packaging/desktop/usr/bin/$tool" "$root/usr/bin/$tool"
+  done
   install -d "$root/etc/xdg/autostart"
-  install -m 0644 "$ROOT/packaging/desktop/etc/xdg/autostart/komaros-wallpaper.desktop" \
-    "$root/etc/xdg/autostart/komaros-wallpaper.desktop"
-  install -m 0644 "$ROOT/packaging/desktop/etc/xdg/autostart/komaros-live-update.desktop" \
-    "$root/etc/xdg/autostart/komaros-live-update.desktop"
+  for entry in komaros-wallpaper komaros-desktop-trust komaros-firstrun \
+               komaros-live-update; do
+    install -m 0644 "$ROOT/packaging/desktop/etc/xdg/autostart/$entry.desktop" \
+      "$root/etc/xdg/autostart/$entry.desktop"
+  done
+  install -d "$root/etc/xdg"
+  install -m 0644 "$ROOT/packaging/desktop/etc/xdg/mimeapps.list" "$root/etc/xdg/mimeapps.list"
   cp -a "$ROOT/packaging/desktop/usr/share/applications/." "$root/usr/share/applications/" 2>/dev/null || {
     install -d "$root/usr/share/applications"
     cp -a "$ROOT/packaging/desktop/usr/share/applications/." "$root/usr/share/applications/"
@@ -137,8 +149,11 @@ stage_common() {
     "$root/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" "$root/etc/skel/Desktop"
   install -m 0644 "$ROOT/packaging/desktop/etc/lightdm/lightdm-gtk-greeter.conf.d/50-komaros.conf" \
     "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/50-komaros.conf"
-  install -m 0644 "$ROOT/packaging/desktop/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml" \
-    "$root/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+  install -d "$root/etc/xdg/xfce4/xfconf/xfce-perchannel-xml"
+  for channel in xfce4-desktop xsettings xfwm4 xfce4-power-manager; do
+    install -m 0644 "$ROOT/packaging/desktop/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/$channel.xml" \
+      "$root/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/$channel.xml"
+  done
   install -m 0755 "$ROOT/packaging/desktop/etc/skel/Desktop/"*.desktop "$root/etc/skel/Desktop/" 2>/dev/null || true
 
   # Documentation excerpts shipped with the package.
@@ -155,7 +170,7 @@ Priority: optional
 Architecture: $ARCH
 Maintainer: KomarOS <maintainers@komaros.local>
 Depends: libc6 (>= 2.31), systemd, adduser, init-system-helpers, ca-certificates
-Recommends: ollama | llama.cpp, tesseract-ocr, poppler-utils, plymouth, xfce4, lightdm
+Recommends: ollama | llama.cpp, tesseract-ocr, poppler-utils, plymouth, xfce4, lightdm, mousepad, xfce4-power-manager, arc-theme, elementary-xfce-icon-theme
 Suggests: nvidia-driver | firmware-amd-graphics, tailscale, bubblewrap
 Homepage: https://komaros.local
 Description: KomarOS local AI system
@@ -181,12 +196,12 @@ if ! getent passwd komaros >/dev/null 2>&1; then
 fi
 
 install -d -o komaros -g komaros -m 0750 /var/lib/komaros /var/log/komaros
-install -d -m 0750 -o root -g komaros /etc/komaros
+install -d -m 0755 -o root -g komaros /etc/komaros
 if [ ! -e /etc/komaros/komaros.toml ]; then
-    install -m 0660 -o root -g komaros /usr/share/komaros/komaros.toml.default /etc/komaros/komaros.toml
+    install -m 0664 -o root -g komaros /usr/share/komaros/komaros.toml.default /etc/komaros/komaros.toml
 fi
 chown root:komaros /etc/komaros/komaros.toml 2>/dev/null || true
-chmod 0660 /etc/komaros/komaros.toml 2>/dev/null || true
+chmod 0664 /etc/komaros/komaros.toml 2>/dev/null || true
 if [ -d /var/lib/komaros ]; then
     chown komaros:komaros /var/lib/komaros
 fi
@@ -203,6 +218,11 @@ if [ -d /run/systemd/system ] && [ -z "${DPKG_ROOT:-}" ]; then
     systemctl enable komaros.service >/dev/null 2>&1 || true
     systemctl enable komaros-firstboot.service >/dev/null 2>&1 || true
     systemctl enable komaros-update.timer >/dev/null 2>&1 || true
+    if [ -x /opt/komaros/llama/llama-server ] && \
+       [ -f /opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf ]; then
+        systemctl enable komaros-llama.service >/dev/null 2>&1 || true
+        systemctl restart komaros-llama.service >/dev/null 2>&1 || true
+    fi
     if [ -x /usr/bin/komarosd ]; then
         systemctl restart komaros.service >/dev/null 2>&1 || true
     fi

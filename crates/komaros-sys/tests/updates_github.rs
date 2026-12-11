@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use komaros_sys::updates::{
-    channel_accepts, check_github, release_version, select_release, verify_ed25519, GhRelease,
-    UpdateFeed,
+    channel_accepts, check, check_github, release_version, select_release, verify_ed25519,
+    GhRelease, UpdateFeed,
 };
 use ring::signature::KeyPair;
 
@@ -115,6 +115,35 @@ fn version_and_channel_selection() {
 }
 
 #[test]
+fn feed_exposes_the_signed_live_iso() {
+    let path = std::env::temp_dir().join(format!(
+        "komaros-feed-{}-{}.json",
+        std::process::id(),
+        Instant::now().elapsed().as_nanos()
+    ));
+    std::fs::write(
+        &path,
+        r#"{
+          "version": "0.2.0",
+          "channel": "stable",
+          "url": "https://example.invalid/komaros_0.2.0_amd64.deb",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "iso_url": "https://example.invalid/KomarOS-Live-x86_64.iso",
+          "iso_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }"#,
+    )
+    .unwrap();
+    let info = check("0.1.2", "stable", path.to_str().unwrap()).unwrap();
+    assert!(info.available);
+    assert_eq!(
+        info.iso_url,
+        "https://example.invalid/KomarOS-Live-x86_64.iso"
+    );
+    assert_eq!(info.iso_sha256, "b".repeat(64));
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
 fn manifest_validation() {
     let mut feed = UpdateFeed {
         version: "0.2.0".into(),
@@ -124,9 +153,18 @@ fn manifest_validation() {
         sha256: "abc".into(),
         appimage_url: String::new(),
         appimage_sha256: String::new(),
+        iso_url: String::new(),
+        iso_sha256: String::new(),
     };
     assert!(feed.validate().is_err(), "short checksum must be rejected");
     feed.sha256 = "a".repeat(64);
+    assert!(feed.validate().is_ok());
+    feed.iso_url = "https://example.invalid/live.iso".into();
+    assert!(
+        feed.validate().is_err(),
+        "an ISO URL without a checksum must be rejected"
+    );
+    feed.iso_sha256 = "b".repeat(64);
     assert!(feed.validate().is_ok());
     feed.url.clear();
     assert!(feed.validate().is_err(), "missing URL must be rejected");

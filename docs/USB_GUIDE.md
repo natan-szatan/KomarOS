@@ -34,9 +34,9 @@ Windows: Rufus → select ISO → when asked, choose **DD image mode**.
 
 1. Disable Secure Boot (the live kernel and drivers are unsigned).
 2. Open the firmware boot menu (F12/F11/F8/Esc) and pick the stick.
-3. The live session auto-logs in as `komaros`; the panel is at
-   `http://127.0.0.1:8080` and requires its own login (first start writes
-   `bootstrap-credentials.txt` in the live data directory).
+3. The live session auto-logs in as `KomarOS` (password `KomarOS`); the panel at
+   `http://127.0.0.1:8080` opens automatically and asks you to create the
+   administrator account on first use.
 
 Live mode detects CPU, RAM, GPU, disks and network at boot. It does not install
 anything on the internal disk.

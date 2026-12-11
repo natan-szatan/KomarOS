@@ -286,9 +286,7 @@ pub async fn run(paths: &AppPaths, options: Options) -> Result<(), String> {
 
     if interactive {
         println!("\nNext steps:");
-        println!(
-            "  - open {server}/ and log in (admin credentials are in bootstrap-credentials.txt)"
-        );
+        println!("  - open {server}/ and create the administrator account in the panel");
         println!("  - Models: import a GGUF or connect Ollama");
         println!("  - GPU: install a vendor driver only after reviewing the plan");
         if !confirm("Mark first boot as completed", true) {

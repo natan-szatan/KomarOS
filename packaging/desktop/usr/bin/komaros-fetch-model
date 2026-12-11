@@ -1,29 +1,42 @@
 #!/bin/sh
-# Download and import the recommended small CPU-only model (understands Polish
-# and English) with one command.
+# Download the small CPU model (Polish/English) used by the local chat.
 #
-# Qwen2.5-0.5B-Instruct GGUF Q4_K_M (~400 MB, Apache-2.0). It is not bundled in
-# the image to keep the ISO small and the model updatable independently.
+# Qwen3-0.6B-Instruct GGUF Q4_K_M (~484 MB, Apache-2.0). Live media already
+# ships this file; this helper exists for installations made from the .deb and
+# for repairing a deleted model. It verifies the SHA-256 before installing.
 set -eu
 
-URL="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
-NAME="qwen2.5-0.5b-instruct"
-DEST="${KOMAROS_HOME:-$HOME}/Downloads"
-FILE="$DEST/$NAME-q4_k_m.gguf"
+URL="https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf"
+NAME="qwen3-0.6b-instruct-q4_k_m.gguf"
+SHA256="9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
+DEST="/opt/komaros/models"
+TMP="${XDG_CACHE_HOME:-$HOME/.cache}/komaros/$NAME.part"
 
 command -v curl >/dev/null 2>&1 || { echo "curl is required" >&2; exit 1; }
-command -v komaros >/dev/null 2>&1 || { echo "komaros CLI not found; is the daemon running?" >&2; exit 1; }
+command -v sha256sum >/dev/null 2>&1 || { echo "sha256sum is required" >&2; exit 1; }
 
-echo "KomarOS: pobieram mały model CPU (Qwen2.5-0.5B-Instruct, PL/EN, Apache-2.0, ~400 MB)."
-echo "URL: $URL"
-mkdir -p "$DEST"
-
-if [ -f "$FILE" ]; then
-    echo "Plik już istnieje: $FILE (pomijam pobieranie)."
+if [ -f "$DEST/$NAME" ] && echo "$SHA256  $DEST/$NAME" | sha256sum -c - >/dev/null 2>&1; then
+    echo "Model już zainstalowany: $DEST/$NAME"
 else
-    curl -fL --retry 3 -C - -o "$FILE" "$URL"
+    echo "KomarOS: pobieram mały model CPU (Qwen3-0.6B-Instruct, PL/EN, Apache-2.0, ~484 MB)."
+    echo "URL: $URL"
+    mkdir -p "$(dirname "$TMP")" "$DEST" 2>/dev/null || true
+    curl -fL --retry 3 -C - -o "$TMP" "$URL"
+    if ! echo "$SHA256  $TMP" | sha256sum -c - >/dev/null 2>&1; then
+        rm -f "$TMP"
+        echo "error: suma SHA-256 nie zgadza się; plik usunięty" >&2
+        exit 1
+    fi
+    sudo install -d -o komaros -g komaros -m 0750 "$DEST"
+    sudo install -m 0640 -o komaros -g komaros "$TMP" "$DEST/$NAME"
+    rm -f "$TMP"
 fi
 
-echo "Importuję do KomarOS..."
-komaros models import "$FILE"
-echo "Gotowe. Aktywuj model: komaros models activate $NAME"
+if [ -x /opt/komaros/llama/llama-server ]; then
+    sudo systemctl enable komaros-llama.service >/dev/null 2>&1 || true
+    sudo systemctl restart komaros-llama.service >/dev/null 2>&1 || true
+    echo "Model gotowy. Lokalny czat: menu KomarOS → KomarOS Chat."
+else
+    echo "Model zapisany, ale brak /opt/komaros/llama/llama-server."
+    echo "Zainstaluj pakiet komaros z serwerem llama.cpp lub uruchom obraz Live."
+fi

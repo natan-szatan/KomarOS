@@ -170,6 +170,8 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/settings/secret", post(misc::secret_set))
         .route("/settings/secret/{key}", delete(misc::secret_delete))
         .route("/users", get(misc::users))
+        .route("/auth/status", get(auth::status))
+        .route("/auth/setup", post(auth::setup))
         .route("/auth/login", post(auth::login))
         .route("/auth/logout", post(auth::logout))
         .route("/auth/me", get(auth::me))
