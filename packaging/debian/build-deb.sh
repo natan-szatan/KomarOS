@@ -68,9 +68,10 @@ stage_common() {
   install -m 0644 "$ROOT/packaging/systemd/komaros-update.service" "$root/usr/lib/systemd/system/"
   install -m 0644 "$ROOT/packaging/systemd/komaros-update.timer" "$root/usr/lib/systemd/system/"
   install -m 0644 "$ROOT/packaging/systemd/komaros-llama.service" "$root/usr/lib/systemd/system/"
-  if [ -x "$ROOT/dist/model/llama-server" ]; then
+  if [ -d "$ROOT/dist/model/llama" ]; then
     install -d "$root/opt/komaros/llama"
-    install -m 0755 "$ROOT/dist/model/llama-server" "$root/opt/komaros/llama/llama-server"
+    cp -a "$ROOT/dist/model/llama/." "$root/opt/komaros/llama/"
+    chmod 0755 "$root/opt/komaros/llama/llama-server"
   fi
   install -m 0644 "$ROOT/packaging/sysusers/komaros.tmpfiles" "$root/usr/lib/tmpfiles.d/komaros.conf"
   install -m 0644 "$ROOT/packaging/sysusers/komaros.sysusers" "$root/usr/lib/sysusers.d/komaros.conf"

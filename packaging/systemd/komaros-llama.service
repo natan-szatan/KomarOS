@@ -8,6 +8,7 @@ Wants=network.target
 Type=simple
 User=komaros
 Group=komaros
+Environment=LD_LIBRARY_PATH=/opt/komaros/llama
 ExecStart=/opt/komaros/llama/llama-server \
     --model /opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf \
     --alias qwen3-0.6b-instruct \

@@ -11,6 +11,7 @@ unsigned GitHub releases. The public key is embedded in the user's config
     scripts/release/update-sign.py keygen --out keys/
     scripts/release/update-sign.py manifest --version 0.2.0 --channel stable \
         --deb dist/linux/komaros_0.2.0_amd64.deb --out dist/release \
+        --iso dist/iso/KomarOS-Live-x86_64.iso \
         --key keys/update-key.pem --notes-file CHANGELOG.md
 """
 
