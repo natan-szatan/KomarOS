@@ -21,7 +21,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libssl-dev \
-            dpkg-dev fakeroot file curl cmake git
+            dpkg-dev fakeroot file curl
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build binaries
@@ -85,7 +85,7 @@ jobs:
           sudo apt-get install -y live-build debootstrap squashfs-tools xorriso \
             grub-pc-bin grub-efi-amd64-bin grub2-common mtools dosfstools rsync \
             build-essential pkg-config libssl-dev dpkg-dev fakeroot file curl \
-            cmake git debian-archive-keyring
+            debian-archive-keyring
       - name: Use Debian 12 live-build
         # Ubuntu ships a newer live-build whose archive handling does not work
         # for bookworm (wrong Contents URL, retired security suite).
@@ -107,7 +107,7 @@ jobs:
       - name: Smoke-test the model in Polish and English
         run: |
           set -e
-          dist/model/llama-server \
+          dist/model/llama/llama-server \
             --model dist/model/qwen3-0.6b-instruct-q4_k_m.gguf \
             --alias qwen3-0.6b-instruct --host 127.0.0.1 --port 8082 \
             --ctx-size 1024 --threads 2 --reasoning off --jinja >/tmp/llama.log 2>&1 &

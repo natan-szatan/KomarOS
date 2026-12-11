@@ -71,6 +71,10 @@ if [[ "${KOMAROS_ALLOW_NO_MODEL:-0}" != "1" ]]; then
     echo "error: $MODEL_DIR/llama-server missing; run packaging/model/build-llama.sh" >&2
     exit 1
   }
+  [[ -d "$MODEL_DIR/llama" ]] || {
+    echo "error: $MODEL_DIR/llama (server libraries) missing; run packaging/model/build-llama.sh" >&2
+    exit 1
+  }
 fi
 
 mkdir -p "$OUT" "$BUILD/logs"
@@ -138,8 +142,8 @@ printf '%s\n' "$VARIANTS" | tr ' ' '\n' | while read -r variant; do
     install -d config/includes.chroot/opt/komaros/models config/includes.chroot/opt/komaros/llama
     install -m 0644 "$MODEL_DIR/$MODEL_NAME" \
       config/includes.chroot/opt/komaros/models/$MODEL_NAME
-    install -m 0755 "$MODEL_DIR/llama-server" \
-      config/includes.chroot/opt/komaros/llama/llama-server
+    cp -a "$MODEL_DIR/llama/." config/includes.chroot/opt/komaros/llama/
+    chmod 0755 config/includes.chroot/opt/komaros/llama/llama-server
   fi
 
   # Calamares settings and branding. They are staged outside /etc/calamares and

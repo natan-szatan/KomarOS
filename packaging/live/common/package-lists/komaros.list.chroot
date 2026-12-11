@@ -33,6 +33,11 @@ mousepad
 arc-theme
 elementary-xfce-icon-theme
 upower
+gvfs
+gvfs-daemons
+xfce-polkit
+policykit-1
+exo-utils
 lightdm
 lightdm-gtk-greeter
 firefox-esr
