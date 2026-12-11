@@ -35,7 +35,6 @@ elementary-xfce-icon-theme
 upower
 gvfs
 gvfs-daemons
-xfce-polkit
 policykit-1
 exo-utils
 lightdm

@@ -35,7 +35,9 @@ Asset names are part of the update contract: the updater looks up
   "url": "https://github.com/OWNER/KomarOS/releases/download/v0.2.0/komaros_0.2.0_amd64.deb",
   "sha256": "<64 hex characters>",
   "appimage_url": "https://github.com/.../komaros-installer-x86_64.AppImage",
-  "appimage_sha256": "<64 hex characters>"
+  "appimage_sha256": "<64 hex characters>",
+  "iso_url": "https://github.com/.../KomarOS-Live-x86_64.iso",
+  "iso_sha256": "<64 hex characters>"
 }
 ```
 
@@ -66,6 +68,7 @@ scripts/release/update-sign.py manifest \
   --version 0.2.0 --channel stable \
   --deb dist/linux/komaros_0.2.0_amd64.deb \
   --appimage dist/linux/komaros-installer-x86_64.AppImage \
+  --iso dist/iso/KomarOS-Live-x86_64.iso \
   --key /secure/update-key.pem --out dist/release \
   --base-url https://github.com/OWNER/KomarOS/releases/download/v0.2.0
 
