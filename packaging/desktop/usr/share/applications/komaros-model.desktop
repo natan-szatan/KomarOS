@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Model (small, CPU)
+Comment=Download and import a small CPU model (Polish/English)
+Exec=/usr/bin/komaros-fetch-model
+Icon=komaros-ai
+Terminal=true
+Categories=Utility;

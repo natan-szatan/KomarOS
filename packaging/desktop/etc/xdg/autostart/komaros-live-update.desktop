@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KomarOS Live Update
+Comment=Check for a newer KomarOS release
+Exec=/usr/bin/komaros-live-update
+Terminal=false
+NoDisplay=true
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

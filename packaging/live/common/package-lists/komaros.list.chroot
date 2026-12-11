@@ -58,3 +58,6 @@ grub-efi-amd64-bin
 os-prober
 efibootmgr
 calamares
+zenity
+xdg-utils
+libglib2.0-bin
