@@ -151,7 +151,7 @@ stage_common() {
   install -m 0644 "$ROOT/packaging/desktop/etc/lightdm/lightdm-gtk-greeter.conf.d/50-komaros.conf" \
     "$root/etc/lightdm/lightdm-gtk-greeter.conf.d/50-komaros.conf"
   install -d "$root/etc/xdg/xfce4/xfconf/xfce-perchannel-xml"
-  for channel in xfce4-desktop xsettings xfwm4 xfce4-power-manager; do
+  for channel in xfce4-desktop xsettings xfwm4; do
     install -m 0644 "$ROOT/packaging/desktop/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/$channel.xml" \
       "$root/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/$channel.xml"
   done
