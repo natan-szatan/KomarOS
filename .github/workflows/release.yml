@@ -57,7 +57,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: linux-binaries
-          path: .
+          path: target/release
       - name: Make binaries executable
         run: chmod +x target/release/komarosd target/release/komaros target/release/komaros-installer
       - name: Dependencies
@@ -88,7 +88,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: linux-binaries
-          path: .
+          path: target/release
       - name: Make binaries executable
         run: chmod +x target/release/komarosd target/release/komaros target/release/komaros-installer
       - name: Dependencies
@@ -125,7 +125,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: linux-binaries
-          path: .
+          path: target/release
       - name: Make binaries executable
         run: chmod +x target/release/komarosd target/release/komaros target/release/komaros-installer
       - name: Dependencies
