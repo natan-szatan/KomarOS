@@ -60,13 +60,17 @@ pub fn build_registry(
     let force_mock = std::env::var("KOMAROS_MOCK")
         .map(|v| v == "1")
         .unwrap_or(false);
-    if force_mock || registry.is_empty() {
+    if force_mock || (registry.is_empty() && config.ai.allow_mock) {
         if registry.is_empty() {
             tracing::warn!(
-                "no AI backend is enabled; registering the mock backend so the API stays usable"
+                "no AI backend is enabled; registering the requested mock backend for tests/demos"
             );
         }
         registry.register(Arc::new(MockBackend::new("mock")));
+    } else if registry.is_empty() {
+        tracing::warn!(
+            "no AI backend is enabled; chat requests will fail until a real backend is configured"
+        );
     }
     Ok(registry)
 }
@@ -161,8 +165,26 @@ mod tests {
         for b in &mut cfg.ai.backends {
             b.enabled = false;
         }
+        cfg.ai.allow_mock = true;
         let reg = build_registry(&cfg, &paths, &secrets).unwrap();
         assert_eq!(reg.ids(), vec!["mock".to_string()]);
+    }
+
+    #[test]
+    fn disabled_backends_do_not_register_a_fake_model() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = AppPaths::new(dir.path());
+        paths.ensure().unwrap();
+        let secrets = SecretStore::open(&paths.home).unwrap();
+        let mut cfg = Config::default();
+        for b in &mut cfg.ai.backends {
+            b.enabled = false;
+        }
+        let reg = build_registry(&cfg, &paths, &secrets).unwrap();
+        assert!(
+            reg.is_empty(),
+            "a disabled configuration must not answer with mock text"
+        );
     }
 
     #[test]

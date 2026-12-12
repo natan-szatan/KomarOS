@@ -237,11 +237,9 @@ pub async fn run(paths: &AppPaths, options: Options) -> Result<(), String> {
     if config.ai.default_model.trim().is_empty() && config.ai.default_backend != "mock" {
         let any_available = statuses.iter().any(|s| s.available);
         if !any_available {
-            config.ai.default_backend = "mock".into();
-            config.ai.default_model = "mock-small".into();
             println!(
-                "No backend is reachable and no model is configured; the deterministic mock backend is enabled \
-                 so the panel is usable. Install Ollama or import a GGUF, then change it in Models."
+                "No AI backend is reachable. Chat will show an error until you install Ollama, \
+                 start the bundled llama.cpp server, or import a GGUF in Models."
             );
         }
     }

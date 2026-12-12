@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=KomarOS Live Update
-Comment=Check for a newer KomarOS release
-Exec=/usr/bin/komaros-live-update
+Name=KomarOS Live Update Check
+Comment=Check the signed release feed for a newer Live ISO
+Exec=/usr/bin/komaros-live-update-watch
 Terminal=false
 NoDisplay=true
 OnlyShowIn=XFCE;

@@ -71,7 +71,7 @@ systemctl enable komaros-update.timer >/dev/null 2>&1 || true
 # unit when both the server and the weights are present (test builds may omit
 # them).
 if [ -x /opt/komaros/llama/llama-server ] && \
-   [ -f /opt/komaros/models/qwen2.5-0.5b-instruct-q4_k_m.gguf ]; then
+   [ -f /opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf ]; then
     systemctl enable komaros-llama.service >/dev/null 2>&1 || true
 fi
 
