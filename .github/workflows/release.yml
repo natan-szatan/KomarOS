@@ -12,20 +12,59 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  linux-binaries:
+    name: debian 12 binaries
+    runs-on: ubuntu-24.04
+    container: debian:bookworm
+    steps:
+      - name: Install git for checkout
+        run: |
+          apt-get update
+          apt-get install -y git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential pkg-config libssl-dev curl \
+            ca-certificates binutils
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Linux binaries
+        run: cargo build --release --workspace --locked
+      - name: Verify the Debian 12 glibc baseline
+        run: |
+          set -e
+          for bin in komarosd komaros komaros-installer; do
+            echo "$bin: $(objdump -T "target/release/$bin" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n1)"
+            if objdump -T "target/release/$bin" | grep -qE 'GLIBC_2\.(3[7-9]|[4-9][0-9])'; then
+              echo "error: $bin requires a newer glibc than Debian 12" >&2
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-binaries
+          path: |
+            target/release/komarosd
+            target/release/komaros
+            target/release/komaros-installer
+
   packages:
     name: debian packages
+    needs: linux-binaries
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-binaries
+          path: .
+      - name: Make binaries executable
+        run: chmod +x target/release/komarosd target/release/komaros target/release/komaros-installer
       - name: Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libssl-dev \
             dpkg-dev fakeroot file curl
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Build binaries
-        run: cargo build --release --workspace --locked
       - name: Build llama.cpp server
         run: packaging/model/build-llama.sh
       - name: Build .deb packages
@@ -42,17 +81,20 @@ jobs:
 
   appimage:
     name: appimage
+    needs: linux-binaries
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-binaries
+          path: .
+      - name: Make binaries executable
+        run: chmod +x target/release/komarosd target/release/komaros target/release/komaros-installer
       - name: Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libssl-dev curl file zsync
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Build binaries
-        run: cargo build --release --workspace --locked
       - name: Fetch appimagetool and runtime
         run: |
           mkdir -p tools
@@ -76,9 +118,16 @@ jobs:
 
   iso:
     name: live and installer iso
+    needs: linux-binaries
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-binaries
+          path: .
+      - name: Make binaries executable
+        run: chmod +x target/release/komarosd target/release/komaros target/release/komaros-installer
       - name: Dependencies
         run: |
           sudo apt-get update
@@ -94,12 +143,8 @@ jobs:
             https://deb.debian.org/debian/pool/main/l/live-build/live-build_20230502_all.deb
           sudo dpkg -i /tmp/live-build.deb || sudo apt-get -f install -y
           lb --version
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Build binaries and packages
-        run: |
-          cargo build --release --workspace --locked
-          packaging/debian/build-deb.sh --no-appimage
+      - name: Build packages
+        run: packaging/debian/build-deb.sh --no-appimage
       - name: Fetch the bundled CPU model
         run: packaging/model/fetch-gguf.sh
       - name: Build llama.cpp server
