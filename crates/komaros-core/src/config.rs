@@ -53,6 +53,10 @@ pub struct AiConfig {
     pub max_tokens: u32,
     pub temperature: f32,
     pub keep_alive_secs: u64,
+    /// Register the deterministic mock backend when no real backend is
+    /// configured. Off by default: fake answers must never look like a local
+    /// model. Tests and demos opt in explicitly.
+    pub allow_mock: bool,
     pub backends: Vec<BackendConfig>,
     pub profiles: Vec<ModelProfile>,
 }
@@ -235,6 +239,7 @@ impl Default for AiConfig {
             max_tokens: 1024,
             temperature: 0.7,
             keep_alive_secs: 300,
+            allow_mock: false,
             backends: default_backends(),
             profiles: default_profiles(),
         }

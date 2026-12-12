@@ -1,0 +1,30 @@
+#!/bin/sh
+# Keep checking the signed release feed for a newer Live ISO.
+#
+# The one-shot helper is also used from the menu; this wrapper waits for
+# networking after login, then repeats the check every six hours so a long live
+# session does not miss a release.
+set -u
+
+[ -d /run/live/medium ] || exit 0
+
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/komaros"
+mkdir -p "$LOG_DIR" 2>/dev/null || true
+LOG="$LOG_DIR/live-update.log"
+
+# Wait up to ten minutes for the network/DNS to become usable.
+i=0
+while [ "$i" -lt 60 ]; do
+    if command -v curl >/dev/null 2>&1 &&
+       curl -fsS --max-time 5 https://api.github.com/ >/dev/null 2>&1; then
+        break
+    fi
+    i=$((i + 1))
+    sleep 10
+done
+
+while :; do
+    printf '%s live update check\n' "$(date '+%Y-%m-%d %H:%M:%S')" >>"$LOG" 2>/dev/null || true
+    /usr/bin/komaros-live-update >>"$LOG" 2>&1 || true
+    sleep 21600
+done

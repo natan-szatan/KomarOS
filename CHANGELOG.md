@@ -4,6 +4,20 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.2.1] - 2026-12-12
+
+### Fixed
+
+- Live media now enables `komaros-llama.service` for the bundled Qwen3 model.
+  The hook still checked the old Qwen2.5 filename, so the model server never
+  started and the panel reported no loaded model.
+- Disabled the automatic mock backend. A configuration without a reachable
+  model now reports an error instead of answering with deterministic fake text;
+  tests and demos opt in with `ai.allow_mock = true`.
+- Live update checking runs from a watcher after login, waits for networking
+  and repeats every six hours; the manual **KomarOS Live Update** entry remains
+  available.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

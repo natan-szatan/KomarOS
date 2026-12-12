@@ -25,6 +25,12 @@ if [ ! -d /run/live/medium ]; then
     exit 0
 fi
 
+if [ "$MANUAL" -eq 0 ]; then
+    LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/komaros"
+    mkdir -p "$LOG_DIR" 2>/dev/null || true
+    exec >>"$LOG_DIR/live-update-check.log" 2>&1
+fi
+
 [ "$MANUAL" -eq 0 ] && sleep 10
 
 if ! out="$(komaros update --check 2>&1)"; then

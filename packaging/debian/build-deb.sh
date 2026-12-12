@@ -86,7 +86,7 @@ stage_common() {
   # correctly inside a build chroot.
   for tool in komaros-wallpaper komaros-wallpapers komaros-desktop-trust \
               komaros-firstrun komaros-fetch-model komaros-live-update \
-              komaros-install komaros-installer-logs; do
+              komaros-live-update-watch komaros-install komaros-installer-logs; do
     install -m 0755 "$ROOT/packaging/desktop/usr/bin/$tool" "$root/usr/bin/$tool"
   done
   install -d "$root/etc/xdg/autostart"

@@ -84,6 +84,7 @@ required=(
   /usr/bin/komaros-desktop-trust
   /usr/bin/komaros-install
   /usr/bin/komaros-installer-logs
+  /usr/bin/komaros-live-update-watch
   /etc/xdg/mimeapps.list
   /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml
   /usr/share/plymouth/themes/komaros/komaros.plymouth

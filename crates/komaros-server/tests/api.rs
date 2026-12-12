@@ -23,6 +23,7 @@ async fn spawn_server() -> TestServer {
     for backend in &mut config.ai.backends {
         backend.enabled = false;
     }
+    config.ai.allow_mock = true;
     config.ai.default_model = "mock-small".into();
     config.server.rate_limit_per_minute = 100_000;
     let state = Arc::new(AppState::load(paths, config).unwrap());
