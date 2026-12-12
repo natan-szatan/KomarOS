@@ -163,9 +163,28 @@ anything, by design.
 - **Known cosmetic issue:** the live XFCE wallpaper falls back to the Debian
   default; the login screen, installer and packaged assets use KomarOS artwork.
 
+## Release 0.2.1 (2026-12-12, pre-release)
+
+- **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/v0.2.1>.
+- **Assets:** both ISOs, both `.deb` files, AppImage, `SHA256SUMS`,
+  `update-manifest.json` and its Ed25519 signature.
+- **Live model verified in QEMU:** `komaros-llama.service` is enabled and
+  starts; `/v1/models` returns `qwen3-0.6b-instruct`; a chat completion runs on
+  the bundled CPU model. The automatic mock backend was removed, so a missing
+  model now returns a clear error instead of the same fake answer.
+- **Live update:** the post-login watcher waits for networking and checks the
+  signed `beta` feed every six hours; the manual **KomarOS Live Update** entry
+  is on the desktop. The QEMU test network could not complete GitHub TLS
+  (OpenSSL ASN.1 error, same as the build VM), so the live download path was
+  verified structurally rather than over that network.
+- **Build baseline:** Rust binaries are now built in a Debian 12 container.
+  `objdump`/binary inspection of `komaros` and `komarosd` shows a maximum
+  requirement of `GLIBC_2.34`, compatible with bookworm.
+
 ## Remaining work before marking the release stable
 
 1. Complete a Calamares installation on hardware or a KVM-enabled host and boot
    the installed disk; verify `komaros doctor`, the panel and first boot.
-2. Fix the live XFCE wallpaper fallback.
+2. Confirm the live GitHub update check on a normal network (the QEMU test
+   network fails TLS to api.github.com with an OpenSSL ASN.1 error).
 3. Then edit the release and clear the pre-release flag.
