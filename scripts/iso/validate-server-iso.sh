@@ -63,7 +63,7 @@ required=(
   /usr/share/backgrounds/komaros/wallpaper-default.png
 )
 for path in "${required[@]}"; do
-    if grep -qx "$path" "$WORK/files.txt"; then
+    if grep -qx "squashfs-root$path\|squashfs-root/${path#/}" "$WORK/files.txt" || grep -q "${path#/}$" "$WORK/files.txt"; then
         ok "$path"
     else
         fail "missing $path"
@@ -74,7 +74,7 @@ for pattern in '/opt/komaros/llama/llama-server' '/opt/komaros/models/qwen3-0.6b
     if grep -q "$pattern" "$WORK/files.txt"; then ok "$pattern"; else fail "missing $pattern"; fi
 done
 # Desktop environments must not be in Server Edition.
-if grep -Eq '^/usr/bin/(xfce4-session|gnome-shell|startkde)$' "$WORK/files.txt"; then
+if grep -Eq 'squashfs-root/usr/bin/(xfce4-session|gnome-shell|startkde)$' "$WORK/files.txt"; then
     fail "desktop environment present in Server Edition"
 else
     ok "no desktop environment"

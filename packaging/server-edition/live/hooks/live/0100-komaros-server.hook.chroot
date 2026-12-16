@@ -60,6 +60,9 @@ log "configuring live installer session"
 systemctl set-default graphical.target >/dev/null 2>&1 || true
 systemctl enable komaros-installer-live.service >/dev/null 2>&1 || true
 systemctl enable NetworkManager.service >/dev/null 2>&1 || true
+if [ -f /usr/lib/systemd/system/komaros-test-serial.service ]; then
+    systemctl enable komaros-test-serial.service >/dev/null 2>&1 || true
+fi
 systemctl disable komaros-firstboot-server.service >/dev/null 2>&1 || true
 systemctl disable komaros-api.service komaros-battery-manager.service komaros-ai-cpu.service komaros-ai-gpu.service \
     komaros-agent-cpu.service komaros-agent-gpu.service komaros-hardware-monitor.service komaros-display.service \
