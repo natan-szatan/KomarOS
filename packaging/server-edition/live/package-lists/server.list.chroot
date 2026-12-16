@@ -21,12 +21,10 @@ strace
 ltrace
 gdb
 tcpdump
-tshark
 nmap
 arp-scan
 openssl
 age
-lynis
 tesseract-ocr
 poppler-utils
 python3
@@ -46,8 +44,6 @@ dmidecode
 lm-sensors
 smartmontools
 nvme-cli
-fio
-stress-ng
 iproute2
 iw
 rfkill
@@ -64,11 +60,9 @@ os-prober
 efibootmgr
 rsync
 linux-image-amd64
-firmware-linux-free
 firmware-amd-graphics
 firmware-iwlwifi
 firmware-realtek
-firmware-misc-nonfree
 mesa-vulkan-drivers
 vulkan-tools
 libvulkan1

@@ -15,8 +15,12 @@ semantic versioning once a stable release exists.
   previously failed with exit code 127 because `grub-install` was missing.
 - Added `util-linux-extra` so Debian 13's `hwclock` command exists for the
   Calamares `hwclock` module (it was split out of `util-linux` in trixie).
-- Server ISO validator now explicitly checks `grub-install`, `grub-mkconfig`
-  and both EFI/BIOS module trees so a release cannot be built without them.
+- Server ISO validator now explicitly checks `grub-install`, `grub-mkconfig`,
+  `hwclock` and both EFI/BIOS module trees so a release cannot be built without
+  them.
+- Trimmed optional Server ISO packages (`tshark`, `fio`, `stress-ng`, `lynis`,
+  `firmware-misc-nonfree`) so the image stays strictly below the 2 GiB GitHub
+  release asset limit; the size guard now rejects an image of exactly 2 GiB.
 
 ## [0.3.1] - 2026-12-16
 
