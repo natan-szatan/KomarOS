@@ -61,7 +61,6 @@ firmware-linux-free
 firmware-amd-graphics
 firmware-iwlwifi
 firmware-realtek
-firmware-atheros
 firmware-misc-nonfree
 mesa-vulkan-drivers
 vulkan-tools
