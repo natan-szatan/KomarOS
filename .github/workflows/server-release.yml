@@ -16,20 +16,30 @@ jobs:
   binaries:
     name: debian 13 binaries
     runs-on: ubuntu-24.04
-    container: debian:trixie
     steps:
-      - name: Install git for checkout
-        run: |
-          apt-get update
-          apt-get install -y git ca-certificates
       - uses: actions/checkout@v4
       - name: Dependencies
         run: |
-          apt-get update
-          apt-get install -y build-essential pkg-config libssl-dev curl ca-certificates binutils file
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build Linux binaries
-        run: cargo build --release --workspace --locked
+          sudo apt-get update
+          sudo apt-get install -y debootstrap binutils file curl ca-certificates
+      - name: Create Debian 13 chroot and build binaries
+        run: |
+          set -e
+          curl -fsSL -o /tmp/keyring.deb \
+            https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb
+          sudo dpkg -i /tmp/keyring.deb
+          sudo debootstrap --variant=minbase trixie /tmp/trixie http://deb.debian.org/debian
+          sudo mount -t proc proc /tmp/trixie/proc
+          sudo mount --bind /dev /tmp/trixie/dev
+          sudo cp /etc/resolv.conf /tmp/trixie/etc/resolv.conf
+          sudo mkdir -p /tmp/trixie/build
+          git archive HEAD | sudo tar -x -C /tmp/trixie/build
+          sudo chroot /tmp/trixie /bin/bash -c "apt-get update && apt-get install -y build-essential pkg-config libssl-dev cargo ca-certificates && cd /build && cargo build --release --workspace --locked"
+          mkdir -p target/release
+          sudo cp /tmp/trixie/build/target/release/komarosd \
+                  /tmp/trixie/build/target/release/komaros \
+                  /tmp/trixie/build/target/release/komaros-installer target/release/
+          sudo chmod 0755 target/release/komarosd target/release/komaros target/release/komaros-installer
       - name: Verify binaries
         run: |
           set -e
