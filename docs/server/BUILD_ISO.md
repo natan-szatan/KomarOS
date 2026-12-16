@@ -24,10 +24,11 @@ scripts/iso/validate-server-iso.sh dist/iso-server/KomarOS-Server-x86_64.iso
 ```
 
 Output: `dist/iso-server/KomarOS-Server-x86_64.iso` plus `SHA256SUMS` and
-`manifest.json`. Use `--test` for a QEMU serial test console
-(`komaros.test=1`, root autologin on ttyS0 via
-`komaros-test-serial.service`). Without `--test` the test service is not
-present.
+`manifest.json`. `--test` adds `komaros.test=1` to the GRUB live entry for a
+QEMU serial test console (root autologin on ttyS0 via
+`komaros-test-serial.service`). The unit is present in every ISO but inactive
+unless the kernel command line contains `komaros.test=1`; Calamares finalize
+masks it on the installed target.
 
 ## What the ISO contains
 
@@ -38,8 +39,10 @@ present.
 - Qwen3-0.6B-Instruct Q4_K_M and the CPU llama.cpp server (plus libraries).
 - Firmware for Intel Wi-Fi/Bluetooth/sound, Realtek/Atheros/Broadcom Wi-Fi,
   AMD graphics, Mesa Vulkan and OpenCL tools.
-- Tool core, compilers/runtimes for the sandbox (Python, Node, Rust, C/C++,
-  Bash), bubblewrap, NetworkManager, OpenSSH, fail2ban, nftables, tesseract.
+- Tool core, compilers/runtimes for the sandbox (Python, Node, Rust `rustc`,
+  C/C++ with build-essential, Bash), bubblewrap, NetworkManager, OpenSSH,
+  fail2ban, nftables, tesseract. (`cargo` is not in the ISO to stay under the
+  2 GiB release limit; install it with `apt` if you need Cargo project tests.)
 
 ## CI
 

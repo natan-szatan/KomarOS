@@ -63,11 +63,14 @@ systemctl enable NetworkManager.service >/dev/null 2>&1 || true
 if [ -f /usr/lib/systemd/system/komaros-test-serial.service ]; then
     systemctl enable komaros-test-serial.service >/dev/null 2>&1 || true
 fi
-systemctl disable komaros-firstboot-server.service >/dev/null 2>&1 || true
-systemctl disable komaros-api.service komaros-battery-manager.service komaros-ai-cpu.service komaros-ai-gpu.service \
+# Mask every Server Edition service in the live installer environment so no
+# preset/helper can start them before Calamares installs the target. Finalize
+# unmasks and enables them in the installed system.
+for unit in komaros-api.service komaros-battery-manager.service komaros-ai-cpu.service komaros-ai-gpu.service \
     komaros-agent-cpu.service komaros-agent-gpu.service komaros-hardware-monitor.service komaros-display.service \
-    komaros-code-runner.service komaros-tools.service >/dev/null 2>&1 || true
-systemctl disable komaros-updater.timer >/dev/null 2>&1 || true
+    komaros-code-runner.service komaros-tools.service komaros-updater.timer komaros-firstboot-server.service; do
+    systemctl mask "$unit" >/dev/null 2>&1 || true
+done
 
 # The live installer runs as root via xinit; no LightDM/XFCE is installed.
 rm -f /etc/systemd/system/display-manager.service 2>/dev/null || true

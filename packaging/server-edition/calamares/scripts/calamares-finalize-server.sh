@@ -98,9 +98,11 @@ for unit in \
     komaros-firstboot-server.service \
     NetworkManager.service \
     ssh.service; do
+    systemctl unmask "$unit" >/dev/null 2>&1 || true
     systemctl enable "$unit" >/dev/null 2>&1 || log "warning: could not enable $unit"
 done
 for timer in komaros-updater.timer; do
+    systemctl unmask "$timer" >/dev/null 2>&1 || true
     systemctl enable "$timer" >/dev/null 2>&1 || log "warning: could not enable $timer"
 done
 if command -v nft >/dev/null 2>&1; then
@@ -109,6 +111,7 @@ fi
 systemctl disable getty@tty1.service >/dev/null 2>&1 || true
 systemctl mask komaros-installer-live.service >/dev/null 2>&1 || true
 systemctl mask komaros-firstboot.service >/dev/null 2>&1 || true
+systemctl mask komaros-test-serial.service >/dev/null 2>&1 || true
 systemctl disable komaros.service komaros-firstboot.service komaros-update.timer komaros-llama.service lightdm.service >/dev/null 2>&1 || true
 # These legacy desktop services are not part of Server Edition.
 systemctl mask komaros.service komaros-llama.service komaros-update.timer >/dev/null 2>&1 || true
