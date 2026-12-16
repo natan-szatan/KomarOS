@@ -1,0 +1,104 @@
+edition = "server"
+language = "pl"
+timezone = "Europe/Warsaw"
+
+[server]
+bind = "0.0.0.0"
+port = 8080
+tailscale_bind = false
+request_timeout_secs = 300
+rate_limit_per_minute = 240
+openapi_enabled = true
+
+[ai]
+default_backend = "cpu"
+default_model = "qwen3-0.6b-instruct"
+compute_mode = "AUTO"
+context_tokens = 2048
+max_tokens = 512
+temperature = 0.4
+keep_alive_secs = 300
+allow_mock = false
+
+[[ai.backends]]
+id = "cpu"
+kind = "openai"
+enabled = true
+endpoint = "http://127.0.0.1:8082"
+
+[[ai.backends]]
+id = "gpu"
+kind = "openai"
+enabled = true
+endpoint = "http://127.0.0.1:8081"
+
+[[ai.backends]]
+id = "ollama"
+kind = "ollama"
+enabled = false
+endpoint = "http://127.0.0.1:11434"
+
+[[ai.backends]]
+id = "pithos"
+kind = "pithos"
+enabled = false
+endpoint = "http://127.0.0.1:8081"
+binary = "/opt/komaros/pithos/lfm3-next"
+model_path = "/var/lib/komaros/models/LFM3-1.7B-Q4_K_M.gguf"
+
+[agents]
+enabled = true
+max_parallel = 1
+max_agents = 2
+require_review_for_code = true
+enable_hooks = false
+
+[tools]
+enabled = true
+default_level = "USER"
+max_output_bytes = 524288
+default_timeout_secs = 120
+sandbox_mode = "bwrap"
+audit_every_call = true
+
+[hardware]
+sample_interval_secs = 1
+cpu_threads = 4
+reserve_ram_mb = 2048
+max_temperature_c = 90
+gpu_enabled = true
+
+[power]
+enabled = false
+normal_percent = 60
+saver_percent = 40
+conserve_percent = 30
+critical_percent = 20
+shutdown_percent = 5
+
+[security]
+require_auth = true
+session_ttl_hours = 72
+max_login_attempts = 5
+lockout_minutes = 15
+allow_remote_registration = false
+agent_default_level = "USER"
+max_agent_level = "USER"
+secrets_backend = "file"
+
+[updates]
+source = "github"
+repo = "natan-szatan/KomarOS"
+feed = ""
+channel = "beta"
+auto_check = true
+auto_install = false
+check_interval_hours = 24
+keep_backups = 3
+public_key = "wVKvKa/N1VjI/WLNw9zLRDpW1KzJIP29OlNoi1hfjm4="
+
+[tailscale]
+enabled = false
+hostname = "komaros-server"
+auto_install = false
+serve_port = 8080

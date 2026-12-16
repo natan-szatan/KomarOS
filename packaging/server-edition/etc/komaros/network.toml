@@ -1,0 +1,12 @@
+# LAN network policy for KomarOS Server Edition.
+# The API binds 0.0.0.0 in server.toml, but only on the local network; do not
+# forward port 8080 from the Internet. Use Tailscale or an SSH tunnel remotely.
+[lan]
+listen = "0.0.0.0"
+port = 8080
+allow_interfaces = ["enp*", "eth*", "wlp*", "wlan*"]
+deny_interfaces = ["tun*", "wg*", "tailscale*", "docker*"]
+firewall_backend = "nftables"
+ssh_enabled = true
+ssh_password_auth = false
+ssh_root_login = false

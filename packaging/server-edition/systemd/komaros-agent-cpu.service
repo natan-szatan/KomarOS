@@ -1,0 +1,22 @@
+[Unit]
+Description=KomarOS CPU agent worker
+Documentation=file:/usr/share/doc/komaros/server/API.md
+After=komaros-api.service komaros-ai-cpu.service
+
+[Service]
+Type=simple
+User=komaros
+Group=komaros
+Environment=KOMAROS_RUN_DIR=/run/komaros
+ExecStart=/usr/bin/komarosd --role agent --backend cpu
+Restart=always
+RestartSec=3
+MemoryMax=128M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/komaros
+
+[Install]
+WantedBy=multi-user.target

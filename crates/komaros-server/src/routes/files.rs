@@ -40,7 +40,7 @@ fn sanitize(name: &str) -> String {
     }
 }
 
-fn store_file(state: &SharedState, name: &str, data: &[u8]) -> ApiResult<FileRecord> {
+pub(crate) fn store_file(state: &SharedState, name: &str, data: &[u8]) -> ApiResult<FileRecord> {
     if data.len() > MAX_UPLOAD {
         return Err(ApiError(KomarError::BadRequest(format!(
             "file is {} bytes; the limit is {} MB",
@@ -118,6 +118,19 @@ pub async fn list(
 ) -> ApiResult<Json<Value>> {
     let files = state.store.list_files(200)?;
     Ok(Json(json!({ "files": files })))
+}
+
+/// GET /api/files/{id} — metadata only.
+pub async fn get_meta(
+    State(state): State<SharedState>,
+    Path(id): Path<String>,
+    _principal: Principal,
+) -> ApiResult<Json<Value>> {
+    let record = state
+        .store
+        .get_file(&id)?
+        .ok_or_else(|| ApiError(KomarError::NotFound(id.clone())))?;
+    Ok(Json(json!({ "file": record })))
 }
 
 /// GET /api/files/{id}/content

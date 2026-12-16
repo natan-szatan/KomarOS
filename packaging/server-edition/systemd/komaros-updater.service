@@ -1,0 +1,21 @@
+[Unit]
+Description=KomarOS update check (GitHub Releases, signed manifest)
+Documentation=file:/usr/share/doc/komaros/server/BUILD_ISO.md
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/komaros/server.toml
+
+[Service]
+Type=oneshot
+User=komaros
+Group=komaros
+Environment=KOMAROS_HOME=/var/lib/komaros
+Environment=KOMAROS_CONFIG=/etc/komaros/server.toml
+Environment=KOMAROS_LOG_DIR=/var/log/komaros
+Environment=KOMAROS_RUN_DIR=/run/komaros
+ExecStart=/usr/bin/komaros update --check
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/komaros
+NoNewPrivileges=true
+PrivateTmp=true

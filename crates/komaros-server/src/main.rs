@@ -6,6 +6,38 @@ use tracing::{error, info, warn};
 
 #[tokio::main]
 async fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let role = args
+        .iter()
+        .position(|a| a == "--role")
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+        .or_else(|| {
+            args.iter()
+                .find_map(|a| a.strip_prefix("--role=").map(str::to_string))
+        });
+    if let Some(role) = role {
+        let backend = args
+            .iter()
+            .position(|a| a == "--backend" || a == "--agent")
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+            .unwrap_or_else(|| "cpu".into());
+        let result = match role.as_str() {
+            "battery-manager" => komaros_server::battery::run_battery_manager().await,
+            "hardware-monitor" => komaros_server::battery::run_hardware_monitor().await,
+            "agent" => komaros_server::battery::run_agent_worker(&backend).await,
+            other => {
+                eprintln!("KomarOS: unknown role {other}");
+                std::process::exit(2);
+            }
+        };
+        if let Err(e) = result {
+            eprintln!("KomarOS role {role} stopped: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let paths = match AppPaths::discover() {
         Ok(p) => p,
         Err(e) => {

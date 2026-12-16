@@ -1,0 +1,76 @@
+#!/bin/sh
+# Build-time hook for KomarOS Server Edition live/installer ISO.
+set -eu
+
+log() { printf '[komaros-server-live] %s\n' "$*"; }
+export DEBIAN_FRONTEND=noninteractive
+
+log "installing KomarOS packages"
+if ! ls /opt/komaros/packages/komaros_*.deb >/dev/null 2>&1; then
+    log "ERROR: komaros package missing"
+    exit 1
+fi
+apt-get install -y --no-install-recommends /opt/komaros/packages/komaros_*.deb /opt/komaros/packages/komaros-installer_*.deb 2>/dev/null || {
+    dpkg -i /opt/komaros/packages/*.deb || true
+    apt-get -f install -y
+}
+if ! dpkg -s komaros >/dev/null 2>&1; then
+    log "ERROR: komaros package did not install"
+    exit 1
+fi
+
+log "configuring hostname and paths"
+printf 'komaros-installer\n' > /etc/hostname
+if grep -q '^127\.0\.1\.1' /etc/hosts 2>/dev/null; then
+    sed -i 's/^127\.0\.1\.1.*/127.0.1.1\tkomaros-installer/' /etc/hosts
+else
+    printf '127.0.1.1\tkomaros-installer\n' >> /etc/hosts
+fi
+install -d -m 0755 /etc/komaros /var/lib/komaros /var/log/komaros
+install -d -m 0775 /run/komaros
+chown komaros:komaros /var/lib/komaros /var/log/komaros /run/komaros 2>/dev/null || true
+chmod 0750 /var/lib/komaros /var/log/komaros 2>/dev/null || true
+chmod 0775 /run/komaros 2>/dev/null || true
+
+# Server configuration: keep the exact files from the ISO.
+if [ -d /opt/komaros/server/etc/komaros ]; then
+    cp -a /opt/komaros/server/etc/komaros/. /etc/komaros/
+    mkdir -p /usr/share/komaros/server
+    cp -a /opt/komaros/server/etc/komaros/. /usr/share/komaros/server/
+    chown root:komaros /etc/komaros/*.toml /etc/komaros/*.json 2>/dev/null || true
+    chmod 0664 /etc/komaros/*.toml /etc/komaros/*.json 2>/dev/null || true
+fi
+if [ -d /opt/komaros/server/usr/lib/komaros ]; then
+    install -d -m 0755 /usr/lib/komaros
+    cp -a /opt/komaros/server/usr/lib/komaros/. /usr/lib/komaros/
+    chmod 0755 /usr/lib/komaros/*.sh /usr/lib/komaros/display.py 2>/dev/null || true
+fi
+if id komaros >/dev/null 2>&1; then
+    chown -R komaros:komaros /opt/komaros/models /opt/komaros/llama 2>/dev/null || true
+fi
+
+log "installing Calamares branding and settings"
+if [ -d /opt/komaros/calamares ]; then
+    install -d -m 0755 /etc/calamares
+    cp -a /opt/komaros/calamares/. /etc/calamares/
+fi
+[ -f /usr/lib/komaros/calamares-finalize-server.sh ] && chmod 0755 /usr/lib/komaros/calamares-finalize-server.sh
+
+log "configuring live installer session"
+systemctl set-default graphical.target >/dev/null 2>&1 || true
+systemctl enable komaros-installer-live.service >/dev/null 2>&1 || true
+systemctl enable NetworkManager.service >/dev/null 2>&1 || true
+systemctl disable komaros-firstboot-server.service >/dev/null 2>&1 || true
+systemctl disable komaros-api.service komaros-battery-manager.service komaros-ai-cpu.service komaros-ai-gpu.service \
+    komaros-agent-cpu.service komaros-agent-gpu.service komaros-hardware-monitor.service komaros-display.service \
+    komaros-code-runner.service komaros-tools.service >/dev/null 2>&1 || true
+systemctl disable komaros-updater.timer >/dev/null 2>&1 || true
+
+# The live installer runs as root via xinit; no LightDM/XFCE is installed.
+rm -f /etc/systemd/system/display-manager.service 2>/dev/null || true
+rm -f /etc/systemd/system/default.target 2>/dev/null || true
+ln -sf /usr/lib/systemd/system/graphical.target /etc/systemd/system/default.target 2>/dev/null || true
+
+rm -f /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null || true
+rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
+log "server live configuration complete"

@@ -1,0 +1,23 @@
+# Kali / security tool groups for Server Edition.
+# Core is installed by the ISO; Optional/Heavy are installed on demand through
+# POST /api/v1/tools/install with an admin token and confirmation.
+[core]
+tools = [
+  "nmap", "arp-scan", "tcpdump", "tshark", "curl", "wget", "jq", "git",
+  "ripgrep", "fd-find", "file", "binutils", "strace", "ltrace", "gdb",
+  "openssl", "age", "lynis",
+]
+[optional]
+groups = [
+  "kali-tools-information-gathering",
+  "kali-tools-vulnerability",
+  "kali-tools-web",
+  "kali-tools-reverse-engineering",
+  "kali-tools-forensics",
+  "kali-tools-crypto-stego",
+  "kali-tools-fuzzing",
+  "kali-tools-reporting",
+]
+[heavy]
+groups = ["kali-tools-wireless", "kali-tools-bluetooth", "kali-tools-hardware", "hashcat"]
+note = "Heavy packages are never installed by default on the 8 GB Lenovo G50-80."

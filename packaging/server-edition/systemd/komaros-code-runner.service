@@ -1,0 +1,22 @@
+[Unit]
+Description=KomarOS sandboxed code runner service
+Documentation=file:/usr/share/doc/komaros/server/SECURITY.md
+After=komaros-api.service
+
+[Service]
+Type=simple
+User=komaros
+Group=komaros
+Environment=KOMAROS_RUN_DIR=/run/komaros
+ExecStart=/usr/bin/komarosd --role agent --backend code-runner
+Restart=always
+RestartSec=3
+MemoryMax=128M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/komaros
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,130 @@
+name: server-release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "server-v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  binaries:
+    name: debian 13 binaries
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install git for checkout
+        run: |
+          apt-get update
+          apt-get install -y git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential pkg-config libssl-dev curl ca-certificates binutils
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Linux binaries
+        run: cargo build --release --workspace --locked
+      - name: Verify binaries
+        run: |
+          set -e
+          for bin in komarosd komaros komaros-installer; do
+            file "target/release/$bin"
+            echo "$bin max $(objdump -T "target/release/$bin" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n1)"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-binaries
+          path: |
+            target/release/komarosd
+            target/release/komaros
+            target/release/komaros-installer
+
+  server-iso:
+    name: server edition iso
+    needs: binaries
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: server-binaries
+          path: target/release
+      - name: Make binaries executable
+        run: chmod +x target/release/komarosd target/release/komaros target/release/komaros-installer
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build debootstrap squashfs-tools xorriso \
+            grub-pc-bin grub-efi-amd64-bin grub2-common mtools dosfstools rsync \
+            build-essential pkg-config libssl-dev dpkg-dev fakeroot file curl \
+            debian-archive-keyring
+      - name: Use Debian 13 live-build
+        run: |
+          curl -fsSL -o /tmp/live-build.deb \
+            https://deb.debian.org/debian/pool/main/l/live-build/live-build_20250505+deb13u1_all.deb
+          curl -fsSL -o /tmp/keyring.deb \
+            https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb
+          sudo dpkg -i /tmp/live-build.deb /tmp/keyring.deb || sudo apt-get -f install -y
+          lb --version
+      - name: Build server packages
+        run: packaging/debian/build-deb.sh --no-appimage
+      - name: Fetch model and llama.cpp
+        run: |
+          packaging/model/fetch-gguf.sh
+          packaging/model/build-llama.sh
+      - name: Build Server ISO
+        run: |
+          sudo env MODEL_DIR="$PWD/dist/model" DEB_DIR="$PWD/dist/linux" \
+            packaging/server-edition/build-server-iso.sh
+      - name: Validate Server ISO
+        run: scripts/iso/validate-server-iso.sh dist/iso-server/KomarOS-Server-x86_64.iso
+      - name: Check GitHub release asset limit
+        run: |
+          size=$(stat -c%s dist/iso-server/KomarOS-Server-x86_64.iso)
+          echo "ISO: $size bytes"
+          if [ "$size" -gt $((2 * 1024 * 1024 * 1024)) ]; then
+            echo "error: Server ISO exceeds the 2 GiB GitHub release asset limit" >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-iso
+          path: |
+            dist/iso-server/KomarOS-Server-x86_64.iso
+            dist/iso-server/SHA256SUMS
+            dist/iso-server/manifest.json
+            dist/linux/*.deb
+
+  publish:
+    name: server github release
+    if: startsWith(github.ref, 'refs/tags/server-v')
+    needs: [binaries, server-iso]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create draft pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p dist/release
+          cp dist/iso-server/* dist/release/ 2>/dev/null || true
+          cp dist/iso-server/KomarOS-Server-x86_64.iso dist/release/ 2>/dev/null || find dist -name 'KomarOS-Server-x86_64.iso' -exec cp {} dist/release/ \;
+          cp dist/linux/*.deb dist/release/ 2>/dev/null || find dist -name '*.deb' -exec cp {} dist/release/ \;
+          ( cd dist/release && sha256sum ./* > SHA256SUMS && cat SHA256SUMS )
+          gh release create "$GITHUB_REF_NAME" dist/release/* \
+            --title "KomarOS Server $GITHUB_REF_NAME" \
+            --notes-file CHANGELOG.md \
+            --prerelease \
+            --draft \
+            --verify-tag

@@ -1091,6 +1091,7 @@ dependencies = [
  "tower-http",
  "tracing",
  "uuid",
+ "zip",
 ]
 
 [[package]]
@@ -1126,6 +1127,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "toml",
  "tracing",
  "zip",
 ]

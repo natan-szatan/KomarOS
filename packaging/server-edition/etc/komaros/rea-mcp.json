@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "rea": {
+      "command": "/usr/lib/komaros/rea-adapter.sh",
+      "args": ["--mcp"],
+      "note": "Requires Node.js 22.23+ and rea-agents (MIT). Optional; not installed by default."
+    }
+  }
+}

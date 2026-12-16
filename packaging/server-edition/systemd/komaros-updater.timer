@@ -1,0 +1,13 @@
+[Unit]
+Description=KomarOS daily update check
+Documentation=file:/usr/share/doc/komaros/server/BUILD_ISO.md
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=24h
+Persistent=true
+RandomizedDelaySec=15min
+Unit=komaros-updater.service
+
+[Install]
+WantedBy=timers.target
