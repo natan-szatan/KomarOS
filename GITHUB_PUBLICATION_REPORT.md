@@ -181,10 +181,38 @@ anything, by design.
   `objdump`/binary inspection of `komaros` and `komarosd` shows a maximum
   requirement of `GLIBC_2.34`, compatible with bookworm.
 
+## KomarOS Server Edition 0.3.1 (2026-12-16, pre-release)
+
+- **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.1>
+  with `KomarOS-Server-x86_64.iso` (Debian 13 trixie, 2,139,095,040 bytes,
+  SHA-256 `1e2895583d867c38b731dde0d961fbe4d8ccca89554ded34674b6ee9b12de6b6`),
+  `komaros_0.3.1_amd64.deb`, `komaros-installer_0.3.1_amd64.deb`,
+  `SHA256SUMS` and `manifest.json`.
+- **Build:** Rust binaries built inside a Debian 13 debootstrap chroot with
+  current stable Rust; no Docker registry dependency.
+- **QEMU verification (Server 0.3.0 ISO, same code paths):**
+  `komaros-api`, `komaros-battery-manager`, `komaros-hardware-monitor`,
+  `komaros-ai-cpu`, `komaros-ai-gpu` and `komaros-display` all active in a live
+  QEMU TCG VM. CPU chat returned a real Qwen3-0.6B Polish completion; GPU
+  engine honestly reported `cpu_fallback` without Vulkan; bubblewrap code jobs
+  for Python (`42`) and C (`hi`) completed with exit 0; battery manager wrote
+  state with `present:false` and null fields because QEMU has no battery;
+  OpenAPI exposed 37 paths.
+- **Calamares:** installer UI verified with KomarOS branding in VNC; the
+  welcome page refuses to proceed without a target disk (none was attached).
+- **Not verified yet:** full Calamares installation to a QCOW2 disk and booting
+  the installed system, real Lenovo G50-80 battery/Vulkan readings, and the
+  live GitHub update check on a normal network (QEMU test network fails TLS).
+  The release remains a pre-release until those are checked on the physical
+  laptop or a KVM host.
+
 ## Remaining work before marking the release stable
 
 1. Complete a Calamares installation on hardware or a KVM-enabled host and boot
    the installed disk; verify `komaros doctor`, the panel and first boot.
-2. Confirm the live GitHub update check on a normal network (the QEMU test
-   network fails TLS to api.github.com with an OpenSSL ASN.1 error).
-3. Then edit the release and clear the pre-release flag.
+2. Run the Server first-boot audit on the actual Lenovo G50-80; verify battery
+   percentages/health, GPU PCI ID, amdgpu/radeon driver and Vulkan/OpenCL
+   availability.
+3. Confirm the live GitHub update check and signed update flow on a normal
+   network.
+4. Then edit the release and clear the pre-release flag.
