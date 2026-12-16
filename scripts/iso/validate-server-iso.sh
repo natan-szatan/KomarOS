@@ -16,8 +16,8 @@ ok() { echo "ok   $*"; }
 
 size=$(stat -c %s "$ISO")
 [[ "$size" -gt 500000000 ]] && ok "size $((size / 1024 / 1024)) MiB" || fail "image unexpectedly small: $size"
-if [[ "$size" -gt $((2 * 1024 * 1024 * 1024)) ]]; then
-    fail "image exceeds the 2 GiB GitHub release asset limit"
+if [[ "$size" -ge $((2 * 1024 * 1024 * 1024)) ]]; then
+    fail "image is not strictly below the 2 GiB GitHub release asset limit"
 fi
 file "$ISO" | grep -q "ISO 9660" && ok "ISO 9660" || fail "not an ISO 9660 image"
 xorriso -indev "$ISO" -report_el_torito plain 2>/dev/null | grep -qi "efi" && ok "UEFI entry" || fail "no UEFI entry"

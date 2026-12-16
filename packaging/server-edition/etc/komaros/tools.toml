@@ -3,9 +3,9 @@
 # POST /api/v1/tools/install with an admin token and confirmation.
 [core]
 tools = [
-  "nmap", "arp-scan", "tcpdump", "tshark", "curl", "wget", "jq", "git",
+  "nmap", "arp-scan", "tcpdump", "curl", "wget", "jq", "git",
   "ripgrep", "fd-find", "file", "binutils", "strace", "ltrace", "gdb",
-  "openssl", "age", "lynis",
+  "openssl", "age",
 ]
 [optional]
 groups = [

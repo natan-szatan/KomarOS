@@ -4,8 +4,8 @@ KomarOS Server does not install Kali Linux Everything. Tools are split into
 three levels (see `/etc/komaros/tools.toml`):
 
 - **Core**: lightweight daily tools installed by the ISO — `nmap`, `arp-scan`,
-  `tcpdump`, `tshark`, `curl`, `wget`, `jq`, `git`, `ripgrep`, `fd-find`,
-  `file`, `binutils`, `strace`, `ltrace`, `gdb`, `openssl`, `age`, `lynis`.
+  `tcpdump`, `curl`, `wget`, `jq`, `git`, `ripgrep`, `fd-find`, `file`,
+  `binutils`, `strace`, `ltrace`, `gdb`, `openssl`, `age`.
 - **Optional**: Kali metapackages installed on demand after an admin request:
   `kali-tools-information-gathering`, `kali-tools-vulnerability`,
   `kali-tools-web`, `kali-tools-reverse-engineering`, `kali-tools-forensics`,

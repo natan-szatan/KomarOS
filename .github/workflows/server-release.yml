@@ -98,8 +98,8 @@ jobs:
         run: |
           size=$(stat -c%s dist/iso-server/KomarOS-Server-x86_64.iso)
           echo "ISO: $size bytes"
-          if [ "$size" -gt $((2 * 1024 * 1024 * 1024)) ]; then
-            echo "error: Server ISO exceeds the 2 GiB GitHub release asset limit" >&2
+          if [ "$size" -ge $((2 * 1024 * 1024 * 1024)) ]; then
+            echo "error: Server ISO must be strictly smaller than the 2 GiB GitHub release asset limit" >&2
             exit 1
           fi
       - uses: actions/upload-artifact@v4
