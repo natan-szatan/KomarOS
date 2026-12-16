@@ -4,6 +4,20 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.3.2] - 2026-12-17
+
+### Fixed
+
+- Server ISO now includes GRUB tools and modules in the target filesystem:
+  `grub2-common` (`grub-install`, `grub-mkconfig`), `grub-efi-amd64-bin`
+  (`/usr/lib/grub/x86_64-efi`), `grub-pc-bin` (`/usr/lib/grub/i386-pc`),
+  `os-prober`, `efibootmgr` and `mtools`. Calamares bootloader installation
+  previously failed with exit code 127 because `grub-install` was missing.
+- Added `util-linux-extra` so Debian 13's `hwclock` command exists for the
+  Calamares `hwclock` module (it was split out of `util-linux` in trixie).
+- Server ISO validator now explicitly checks `grub-install`, `grub-mkconfig`
+  and both EFI/BIOS module trees so a release cannot be built without them.
+
 ## [0.3.1] - 2026-12-16
 
 ### Fixed

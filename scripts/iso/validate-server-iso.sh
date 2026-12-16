@@ -60,6 +60,9 @@ required=(
   /usr/lib/systemd/system/komaros-updater.service
   /usr/lib/systemd/system/komaros-firstboot-server.service
   /usr/lib/systemd/system/komaros-installer-live.service
+  /usr/sbin/grub-install
+  /usr/sbin/grub-mkconfig
+  /usr/sbin/hwclock
   /usr/share/backgrounds/komaros/wallpaper-default.png
 )
 for path in "${required[@]}"; do
@@ -73,6 +76,16 @@ done
 for pattern in '/opt/komaros/llama/llama-server' '/opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf'; do
     if grep -q "$pattern" "$WORK/files.txt"; then ok "$pattern"; else fail "missing $pattern"; fi
 done
+if grep -q 'usr/lib/grub/x86_64-efi/.*\.mod$' "$WORK/files.txt"; then
+    ok "GRUB x86_64-efi modules present for UEFI installs"
+else
+    fail "GRUB x86_64-efi modules missing: Calamares EFI grub-install would exit 127"
+fi
+if grep -q 'usr/lib/grub/i386-pc/.*\.mod$' "$WORK/files.txt"; then
+    ok "GRUB i386-pc modules present for BIOS installs"
+else
+    fail "GRUB i386-pc modules missing: Calamares BIOS grub-install would fail"
+fi
 # Desktop environments must not be in Server Edition.
 if grep -Eq 'squashfs-root/usr/bin/(xfce4-session|gnome-shell|startkde)$' "$WORK/files.txt"; then
     fail "desktop environment present in Server Edition"

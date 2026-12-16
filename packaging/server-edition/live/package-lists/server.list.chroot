@@ -51,10 +51,17 @@ stress-ng
 iproute2
 iw
 rfkill
+util-linux-extra
 parted
 gdisk
 dosfstools
+mtools
 e2fsprogs
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin
+os-prober
+efibootmgr
 rsync
 linux-image-amd64
 firmware-linux-free

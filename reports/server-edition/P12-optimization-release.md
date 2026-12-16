@@ -28,7 +28,7 @@ stored in the repository; first boot generates credentials/token on target.
 
 ## Release
 
-- Version 0.3.1; tag `server-v0.3.1`; workflow
+- Version 0.3.2; tag `server-v0.3.2`; workflow
   `.github/workflows/server-release.yml` builds Debian 13 binaries in a
   `debian:trixie`-equivalent debootstrap chroot, builds .deb packages, fetches
   the pinned model and llama.cpp, builds and validates the Server ISO, and
