@@ -26,7 +26,7 @@ jobs:
       - name: Dependencies
         run: |
           apt-get update
-          apt-get install -y build-essential pkg-config libssl-dev curl ca-certificates binutils
+          apt-get install -y build-essential pkg-config libssl-dev curl ca-certificates binutils file
       - uses: dtolnay/rust-toolchain@stable
       - name: Build Linux binaries
         run: cargo build --release --workspace --locked
