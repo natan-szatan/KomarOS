@@ -17,8 +17,10 @@ run on your hardware; the panel binds to `127.0.0.1` by default.
 ## Features
 
 - **Local AI runtime** — Ollama, llama.cpp and an OpenAI-compatible API surface.
-  A deterministic mock backend keeps the panel usable before a model is
-  installed.
+  A missing model returns an explicit error (no automatic mock answers).
+- **KomarOS Server Edition** — headless Debian 13 build for the Lenovo G50-80
+  with a LAN API, separate CPU/GPU engines, battery manager, sandboxed code
+  runner and a TTY status panel; see `docs/server/README.md`.
 - **Agents** — planning, task execution, cancellation, per-agent scopes and an
   audit trail. An agent cannot claim success without evidence from a workspace.
 - **Code intelligence** — repository map, search and controlled edits.

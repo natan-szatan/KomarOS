@@ -89,7 +89,7 @@ install -d "$inc/opt/komaros/packages" "$inc/opt/komaros/server/etc/komaros" \
     "$inc/usr/lib/systemd/system" "$inc/usr/lib/komaros" "$inc/usr/share/komaros/server"
 install -m 0644 "$DEB" "$inc/opt/komaros/packages/"
 install -m 0644 "$DEB_INSTALLER" "$inc/opt/komaros/packages/"
-install -m 0644 "$ROOT/packaging/server-edition/etc/komaros/"*.toml "$inc/opt/komaros/server/etc/komaros/"
+cp -a "$ROOT/packaging/server-edition/etc/komaros/." "$inc/opt/komaros/server/etc/komaros/"
 cp -a "$ROOT/packaging/server-edition/etc/komaros/." "$inc/usr/share/komaros/server/"
 install -m 0755 "$ROOT/packaging/server-edition/usr/lib/komaros/"* "$inc/opt/komaros/server/usr/lib/komaros/"
 install -m 0755 "$ROOT/packaging/server-edition/usr/lib/komaros/"* "$inc/usr/lib/komaros/"
