@@ -4,6 +4,16 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.3.1] - 2026-12-16
+
+### Fixed
+
+- The Server live ISO now masks the legacy desktop `komaros-firstboot`,
+  `komaros.service`, `komaros-llama` and update units so the installer boots
+  directly without a blocking first-boot wizard on tty1. Calamares finalize
+  unmasks/enables only the Server Edition units.
+- Branding version updated for the Server installer.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added — KomarOS Server Edition
