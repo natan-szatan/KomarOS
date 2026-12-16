@@ -37,6 +37,7 @@ pub struct BatteryReading {
 
 impl BatteryReading {
     pub fn unavailable_fields(&mut self) {
+        self.unavailable.clear();
         let mut add = |name: &str, missing: bool| {
             if missing {
                 self.unavailable.push(name.to_string());
@@ -200,7 +201,7 @@ pub fn read_battery_full() -> BatteryReading {
     let info = crate::power::read_battery();
     out.present = info.present;
     out.percent = info.present.then_some(info.percent);
-    out.charging = info.charging;
+    out.charging = info.present && info.charging;
     out.power_w = info.power_draw_w;
     out.temperature_c = info.temperature_c;
     out.health_percent = info.health_percent;
