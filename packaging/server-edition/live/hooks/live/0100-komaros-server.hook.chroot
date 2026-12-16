@@ -65,10 +65,12 @@ if [ -f /usr/lib/systemd/system/komaros-test-serial.service ]; then
 fi
 # Mask every Server Edition service in the live installer environment so no
 # preset/helper can start them before Calamares installs the target. Finalize
-# unmasks and enables them in the installed system.
+# unmasks and enables them in the installed system. Also mask legacy desktop
+# firstboot/llama units shipped by the same package.
 for unit in komaros-api.service komaros-battery-manager.service komaros-ai-cpu.service komaros-ai-gpu.service \
     komaros-agent-cpu.service komaros-agent-gpu.service komaros-hardware-monitor.service komaros-display.service \
-    komaros-code-runner.service komaros-tools.service komaros-updater.timer komaros-firstboot-server.service; do
+    komaros-code-runner.service komaros-tools.service komaros-updater.timer komaros-firstboot-server.service \
+    komaros-firstboot.service komaros.service komaros-llama.service komaros-update.timer; do
     systemctl mask "$unit" >/dev/null 2>&1 || true
 done
 
