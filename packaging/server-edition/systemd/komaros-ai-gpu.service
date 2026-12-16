@@ -1,0 +1,28 @@
+[Unit]
+Description=KomarOS GPU AI engine (Vulkan if verified, otherwise honest CPU fallback)
+Documentation=file:/usr/share/doc/komaros/server/GPU.md
+After=network.target local-fs.target
+Before=komaros-api.service
+
+[Service]
+Type=simple
+User=komaros
+Group=komaros
+SupplementaryGroups=video
+Environment=KOMAROS_RUN_DIR=/run/komaros
+ExecStart=/usr/lib/komaros/ai-engine.sh gpu
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=300
+MemoryMax=2500M
+CPUQuota=200%
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/komaros
+ReadWritePaths=/run/komaros
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

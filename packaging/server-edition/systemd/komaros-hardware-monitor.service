@@ -1,0 +1,24 @@
+[Unit]
+Description=KomarOS hardware monitor (1-second status source)
+Documentation=file:/usr/share/doc/komaros/server/HARDWARE.md
+After=local-fs.target
+
+[Service]
+Type=simple
+User=komaros
+Group=komaros
+Environment=KOMAROS_RUN_DIR=/run/komaros
+Environment=KOMAROS_MONITOR_SECS=2
+ExecStart=/usr/bin/komarosd --role hardware-monitor
+Restart=always
+RestartSec=2
+MemoryMax=256M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/komaros
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,18 @@
+# CPU engine (komaros-ai-cpu.service)
+[engine]
+backend = "cpu"
+host = "127.0.0.1"
+port = 8082
+binary = "/opt/komaros/llama/llama-server"
+model_name = "qwen3-0.6b-instruct"
+model = "/opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf"
+model_url = "https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf"
+model_sha256 = "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
+model_license = "Apache-2.0"
+threads = 4
+context = 2048
+max_tokens = 512
+parallel = 1
+idle_unload_secs = 900
+max_ram_mb = 1800
+reasoning = "off"

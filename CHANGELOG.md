@@ -4,6 +4,31 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.3.0] - 2026-12-16
+
+### Added — KomarOS Server Edition
+
+- Headless Debian 13 (trixie) Server Edition ISO with Calamares installer,
+  no desktop environment and no display manager on the target system.
+- Separate systemd services: `komaros-api`, `komaros-ai-cpu`, `komaros-ai-gpu`,
+  `komaros-agent-cpu`, `komaros-agent-gpu`, `komaros-battery-manager`,
+  `komaros-hardware-monitor`, `komaros-display`, `komaros-code-runner`,
+  `komaros-tools`, `komaros-updater`, `komaros-firstboot-server`.
+- Server API under `/api/v1`: GPU/CPU chat, images (analysis, honest
+  unsupported generation), system hardware, independent agents, files,
+  sandboxed code execution, battery policy/actions/events/WebSocket, tools,
+  OpenAPI and self-contained docs.
+- Battery manager with eight configurable levels, hysteresis, events,
+  emergency shutdown with 120 s lead time, 30 s immediate shutdown, AC
+  cancellation and 40% restore.
+- TTY status panel (`display.py`) on tty1 without X11/Wayland.
+- bubblewrap code sandbox with no network, resource/time limits and safe ZIP
+  extraction.
+- Server configs in `/etc/komaros/{server,ai-cpu,ai-gpu,battery,network,tools}.toml`.
+- First-boot hardware audit (`lspci -nnk`, `lshw`, `dmidecode`, `sensors`,
+  `lsblk`, power supply, GPU/Vulkan/OpenCL) and admin/API-token bootstrap.
+- Optional REA adapter (MIT) and Kali tool-level configuration.
+
 ## [0.2.1] - 2026-12-12
 
 ### Fixed

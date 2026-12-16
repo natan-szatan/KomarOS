@@ -148,6 +148,23 @@ stage_common() {
   # Desktop session configuration (wallpaper, greeter, theme). The xfconf
   # channel files go into /etc/skel so they never collide with the files owned
   # by xfce4-settings/xfwm4 in /etc/xdg.
+  # Server Edition units, scripts and configuration ship in the same package;
+  # the Server ISO enables them, while the desktop services stay unchanged.
+  install -d "$root/usr/lib/komaros" "$root/usr/share/komaros/server"
+  for unit in "$ROOT"/packaging/server-edition/systemd/*.service \
+              "$ROOT"/packaging/server-edition/systemd/*.timer; do
+    install -m 0644 "$unit" "$root/usr/lib/systemd/system/"
+  done
+  for script in "$ROOT"/packaging/server-edition/usr/lib/komaros/*; do
+    install -m 0755 "$script" "$root/usr/lib/komaros/"
+  done
+  install -m 0644 "$ROOT"/packaging/server-edition/etc/komaros/* "$root/usr/share/komaros/server/"
+  for cfg in server.toml ai-cpu.toml ai-gpu.toml battery.toml network.toml tools.toml rea-mcp.json; do
+    [ -f "$ROOT/packaging/server-edition/etc/komaros/$cfg" ] || continue
+    if [ ! -e "$root/etc/komaros/$cfg" ]; then
+      install -m 0664 "$ROOT/packaging/server-edition/etc/komaros/$cfg" "$root/etc/komaros/$cfg"
+    fi
+  done
   install -d "$root/etc/lightdm/lightdm-gtk-greeter.conf.d" \
     "$root/etc/skel/Desktop" \
     "$root/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml"

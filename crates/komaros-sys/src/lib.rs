@@ -10,6 +10,7 @@ pub mod driver;
 pub mod gpu;
 pub mod hardware;
 pub mod power;
+pub mod server_power;
 pub mod services;
 pub mod tailscale;
 pub mod updates;

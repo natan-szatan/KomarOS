@@ -1,0 +1,20 @@
+[Unit]
+Description=KomarOS Server installer (Calamares on the live ISO only)
+Documentation=file:/usr/share/doc/komaros/server/BUILD_ISO.md
+After=systemd-user-sessions.service network.target systemd-udev-settle.service
+Wants=network.target
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+User=root
+Environment=HOME=/root
+Environment=XDG_RUNTIME_DIR=/run/user/0
+ExecStart=/usr/bin/xinit /usr/lib/komaros/live-installer-session.sh -- /usr/bin/Xorg :0 -nolisten tcp vt7
+Restart=on-failure
+RestartSec=2
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=graphical.target

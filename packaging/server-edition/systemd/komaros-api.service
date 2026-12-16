@@ -1,0 +1,28 @@
+[Unit]
+Description=KomarOS Server API and LAN gateway
+Documentation=file:/usr/share/doc/komaros/server/API.md
+After=network-online.target komaros-battery-manager.service komaros-ai-cpu.service komaros-ai-gpu.service komaros-hardware-monitor.service
+Wants=network-online.target komaros-battery-manager.service komaros-ai-cpu.service komaros-ai-gpu.service komaros-hardware-monitor.service
+
+[Service]
+Type=simple
+User=komaros
+Group=komaros
+Environment=KOMAROS_HOME=/var/lib/komaros
+Environment=KOMAROS_CONFIG=/etc/komaros/server.toml
+Environment=KOMAROS_LOG_DIR=/var/log/komaros
+Environment=KOMAROS_RUN_DIR=/run/komaros
+Environment=RUST_LOG=info,komaros=info
+ExecStart=/usr/bin/komarosd
+Restart=always
+RestartSec=3
+MemoryMax=512M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/komaros /var/log/komaros /run/komaros /etc/komaros
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

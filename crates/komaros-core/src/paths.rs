@@ -32,6 +32,8 @@ impl AppPaths {
     /// (`/var/log/komaros`), so the data directory can stay on `/var/lib`.
     pub fn discover() -> Result<Self> {
         let explicit_home = std::env::var_os("KOMAROS_HOME").is_some();
+        #[cfg(not(target_os = "linux"))]
+        let _ = explicit_home;
         let mut paths = if let Some(home) = std::env::var_os("KOMAROS_HOME") {
             if !home.is_empty() {
                 Self::new(PathBuf::from(home))

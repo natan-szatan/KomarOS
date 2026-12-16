@@ -1,6 +1,7 @@
 //! KomarOS daemon library: HTTP API, OpenAI-compatible surface and web panel.
 
 pub mod auth;
+pub mod battery;
 pub mod error;
 pub mod routes;
 pub mod state;
@@ -23,7 +24,7 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 
-use routes::{agents, chat, code, files, misc, models, system, tools};
+use routes::{agents, chat, code, files, misc, models, system, tools, v1, v1_code};
 use state::AppState;
 
 /// Build the complete HTTP application.
@@ -181,6 +182,54 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/tokens/{id}/revoke", post(auth::revoke_token))
         .with_state(state.clone());
 
+    // Server Edition API (`/api/v1`). Existing `/api` and `/v1` routes remain
+    // available for compatibility.
+    let api_v1 = Router::new()
+        .route("/chat/gpu", post(v1::chat_gpu))
+        .route("/chat/cpu", post(v1::chat_cpu))
+        .route("/images/analyze", post(chat::analyze_image))
+        .route("/images/generate", post(v1::images_generate))
+        .route("/images/models", get(v1::images_models))
+        .route("/system", get(v1::system_status))
+        .route("/system/cpu", get(v1::system_cpu))
+        .route("/system/ram", get(v1::system_ram))
+        .route("/system/gpu", get(v1::system_gpu))
+        .route("/system/temperatures", get(v1::system_temperatures))
+        .route("/system/storage", get(v1::system_storage))
+        .route("/system/network", get(v1::system_network_api))
+        .route("/battery", get(v1::battery_get))
+        .route(
+            "/battery/policy",
+            get(v1::battery_policy_get).put(v1::battery_policy_put),
+        )
+        .route("/battery/actions", post(v1::battery_actions))
+        .route("/battery/events", get(v1::battery_events))
+        .route("/battery/stream", get(v1::battery_stream))
+        .route("/agents", get(v1::agents_all))
+        .route("/agents/tasks", get(v1::agents_tasks))
+        .route("/agents/gpu", get(v1::agent_gpu))
+        .route("/agents/cpu", get(v1::agent_cpu))
+        .route("/agents/gpu/start", post(v1::agent_gpu_start))
+        .route("/agents/gpu/stop", post(v1::agent_gpu_stop))
+        .route("/agents/cpu/start", post(v1::agent_cpu_start))
+        .route("/agents/cpu/stop", post(v1::agent_cpu_stop))
+        .route(
+            "/files/upload",
+            post(v1::files_upload).layer(DefaultBodyLimit::max(25 * 1024 * 1024)),
+        )
+        .route("/files/{id}", get(files::get_meta).delete(files::delete))
+        .route("/code/run", post(v1_code::run_code))
+        .route("/code/test", post(v1_code::test_code))
+        .route("/code/jobs/{id}", get(v1_code::job_get))
+        .route("/tools", get(tools::list))
+        .route("/tools/install", post(tools::install))
+        .route("/tools/run", post(tools::execute))
+        .route("/tools/jobs/{id}", get(v1::tool_job))
+        .route("/tools/{name}", get(v1::tool_get))
+        .route("/openapi.json", get(v1::openapi_v1))
+        .route("/docs", get(v1::docs_html))
+        .with_state(state.clone());
+
     let origins: Vec<HeaderValue> = config
         .server
         .cors_origins
@@ -214,6 +263,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         .route("/healthz", get(misc::healthz))
         .route("/openapi.json", get(misc::openapi))
         .nest("/api", api.clone())
+        .nest("/api/v1", api_v1)
         .nest("/v1", v1_routes(state.clone()))
         .route("/ws", get(ws::handler))
         .fallback(get(web::serve))

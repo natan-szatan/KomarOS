@@ -2,4 +2,4 @@ d /var/lib/komaros 0750 komaros komaros -
 d /var/log/komaros 0750 komaros komaros -
 d /etc/komaros 0755 root komaros -
 f /etc/komaros/komaros.toml 0664 root komaros -
-d /run/komaros 0750 komaros komaros -
+d /run/komaros 0775 komaros komaros -

@@ -1,0 +1,25 @@
+[Unit]
+Description=KomarOS battery manager (policy, service control)
+Documentation=file:/usr/share/doc/komaros/server/BATTERY.md
+After=local-fs.target
+Before=komaros-api.service
+OOMScoreAdjust=-900
+
+[Service]
+Type=simple
+User=root
+Group=root
+Environment=KOMAROS_RUN_DIR=/run/komaros
+Environment=KOMAROS_BATTERY_POLICY=/etc/komaros/battery.toml
+ExecStart=/usr/bin/komarosd --role battery-manager
+Restart=always
+RestartSec=2
+MemoryMax=128M
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/run/komaros /etc/komaros
+NoNewPrivileges=false
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

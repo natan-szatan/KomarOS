@@ -1,0 +1,20 @@
+[Unit]
+Description=KomarOS Server first-boot hardware audit and initialization
+Documentation=file:/usr/share/doc/komaros/server/INSTALL.md
+After=network-online.target komaros-api.service komaros-battery-manager.service komaros-hardware-monitor.service
+Wants=network-online.target komaros-api.service
+ConditionPathExists=!/var/lib/komaros/.server-firstboot-done
+
+[Service]
+Type=oneshot
+User=root
+Environment=KOMAROS_CONFIG=/etc/komaros/server.toml
+Environment=KOMAROS_RUN_DIR=/run/komaros
+ExecStart=/usr/lib/komaros/firstboot-server.sh
+TimeoutStartSec=600
+StandardOutput=journal+console
+StandardError=journal+console
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

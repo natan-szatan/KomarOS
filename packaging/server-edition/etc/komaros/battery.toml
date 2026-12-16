@@ -1,0 +1,24 @@
+# Battery policy — edit or PUT /api/v1/battery/policy.
+# Values are percentages. Thresholds must decrease from normal_min to emergency_min.
+normal_min = 61
+save_min = 41
+conserve_min = 31
+low_min = 21
+critical_min = 16
+gpu_stop_min = 11
+emergency_min = 6
+shutdown_min = 0
+restore_percent = 40
+hysteresis = 2.0
+warning_delay_secs = 120
+emergency_shutdown_secs = 120
+immediate_shutdown_secs = 30
+shutdown_enabled = true
+cancel_shutdown_on_ac = true
+gpu_service = "komaros-ai-gpu.service"
+cpu_service = "komaros-ai-cpu.service"
+background_services = [
+  "komaros-agent-gpu.service",
+  "komaros-agent-cpu.service",
+  "komaros-code-runner.service",
+]

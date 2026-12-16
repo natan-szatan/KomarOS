@@ -1,0 +1,27 @@
+[Unit]
+Description=KomarOS Server Status panel (DRM/KMS TTY, no X11/Wayland)
+Documentation=file:/usr/share/doc/komaros/server/HARDWARE.md
+After=systemd-user-sessions.service komaros-api.service komaros-hardware-monitor.service komaros-battery-manager.service
+Wants=komaros-hardware-monitor.service komaros-battery-manager.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+User=root
+Environment=TERM=linux
+Environment=PYTHONUNBUFFERED=1
+Environment=KOMAROS_RUN_DIR=/run/komaros
+ExecStart=/usr/bin/python3 /usr/lib/komaros/display.py
+StandardInput=tty
+StandardOutput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=no
+Restart=always
+RestartSec=2
+MemoryMax=128M
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

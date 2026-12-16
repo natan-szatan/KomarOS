@@ -1,0 +1,61 @@
+# Building the Server Edition ISO
+
+## Requirements
+
+- Linux host with root (for live-build loop mounts), network access.
+- Debian 13 `live-build` (`live-build_20250505+deb13u1_all.deb`), debootstrap,
+  squashfs-tools, xorriso, mtools, dosfstools, grub-pc-bin, grub-efi-amd64-bin,
+  rsync, curl, dpkg-dev, fakeroot.
+- Rust stable, `packaging/debian/build-deb.sh`, `packaging/model/fetch-gguf.sh`
+  and `packaging/model/build-llama.sh`.
+- `debian:trixie` container is used in CI for the Rust binaries so they match
+  the Debian 13 glibc.
+
+## Local build
+
+```bash
+cargo build --release --workspace --locked
+packaging/debian/build-deb.sh --no-appimage
+packaging/model/fetch-gguf.sh
+packaging/model/build-llama.sh
+sudo env MODEL_DIR="$PWD/dist/model" DEB_DIR="$PWD/dist/linux" \
+  packaging/server-edition/build-server-iso.sh --test
+scripts/iso/validate-server-iso.sh dist/iso-server/KomarOS-Server-x86_64.iso
+```
+
+Output: `dist/iso-server/KomarOS-Server-x86_64.iso` plus `SHA256SUMS` and
+`manifest.json`. Use `--test` for a QEMU serial test console
+(`komaros.test=1`, root autologin on ttyS0 via
+`komaros-test-serial.service`). Without `--test` the test service is not
+present.
+
+## What the ISO contains
+
+- Debian 13 minimal base; no GNOME/KDE/XFCE, no display manager.
+- Calamares + minimal Xorg/openbox live session (installer only).
+- KomarOS `.deb` packages, server config (`/etc/komaros/*.toml`), systemd
+  units, Server Edition scripts and the TTY display.
+- Qwen3-0.6B-Instruct Q4_K_M and the CPU llama.cpp server (plus libraries).
+- Firmware for Intel Wi-Fi/Bluetooth/sound, Realtek/Atheros/Broadcom Wi-Fi,
+  AMD graphics, Mesa Vulkan and OpenCL tools.
+- Tool core, compilers/runtimes for the sandbox (Python, Node, Rust, C/C++,
+  Bash), bubblewrap, NetworkManager, OpenSSH, fail2ban, nftables, tesseract.
+
+## CI
+
+`.github/workflows/server-release.yml` builds binaries in `debian:trixie`,
+builds the deb, fetches the model and llama.cpp, builds and validates the ISO,
+checks the 2 GiB release asset limit and on a `server-v*` tag creates a draft
+pre-release. `workflow_dispatch` builds the ISO without creating a release.
+
+## QEMU test
+
+```bash
+qemu-system-x86_64 -m 4096 -smp 4 -cpu max \
+  -drive file=server.qcow2,if=virtio -cdrom KomarOS-Server-x86_64.iso \
+  -boot d -serial tcp:127.0.0.1:4556,server=on,wait=off -display none
+```
+
+For firstboot testing use `--test` and `komaros.test=1`; log in on ttyS0 and
+inspect `systemctl status komaros-*` and `/var/lib/komaros/server-firstboot-report.txt`.
+Do not write physical disks from the build machine; use QCOW2 only.
