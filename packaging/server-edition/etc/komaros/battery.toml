@@ -8,6 +8,8 @@ critical_min = 16
 gpu_stop_min = 11
 emergency_min = 6
 shutdown_min = 0
+# Kept for compatibility; on AC power all restrictions are lifted immediately
+# regardless of percentage, and these bands apply only while on battery.
 restore_percent = 40
 hysteresis = 2.0
 warning_delay_secs = 120

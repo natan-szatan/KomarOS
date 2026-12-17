@@ -4,6 +4,21 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.3.5] - 2026-12-17
+
+### Fixed
+
+- **AC power lifts every battery restriction immediately:** plugging in the
+  charger now forces the effective profile to `normal` regardless of the
+  battery percentage (even at 5%), starts both AI engines
+  (`komaros-ai-cpu`, `komaros-ai-gpu`) and the background services
+  (`komaros-agent-gpu`, `komaros-agent-cpu`, `komaros-code-runner`), cancels
+  any scheduled shutdown and removes CPU/GPU restrictions. The eight battery
+  bands and hysteresis apply only while running on battery; unplugging at a
+  low percentage reapplies them immediately.
+- The tty1 panel shows `pełna moc, bez ograniczeń` while AC is connected and
+  the normal threshold line only on battery.
+
 ## [0.3.4] - 2026-12-17
 
 ### Fixed

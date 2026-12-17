@@ -553,9 +553,10 @@ impl BatteryController {
             _ => None,
         };
 
-        let candidate = if !reading.present {
-            BatteryLevel::Normal
-        } else if ac && percent >= self.policy.restore_percent as f32 {
+        // On AC power there are no battery restrictions: everything is
+        // unlocked immediately, regardless of the current charge percentage.
+        // The eight battery bands only apply while running on battery.
+        let candidate = if !reading.present || ac {
             BatteryLevel::Normal
         } else {
             self.policy.classify(percent)
@@ -564,13 +565,10 @@ impl BatteryController {
         if candidate > self.level {
             self.level = candidate;
         } else if candidate < self.level {
-            // Recovery needs hysteresis; AC at/above the restore threshold
-            // (40% by default) restores services without waiting for 61%+.
-            let ac_restore = ac && percent >= self.policy.restore_percent as f32;
-            let can_recover = reading.present
-                && (ac_restore
-                    || (percent >= self.policy.recovery_floor(candidate)
-                        && (!ac || percent >= self.policy.restore_percent as f32)));
+            // Recovery needs hysteresis on battery; AC restores everything
+            // immediately, including below the legacy restore_percent value.
+            let can_recover =
+                reading.present && (ac || percent >= self.policy.recovery_floor(candidate));
             if can_recover {
                 self.level = candidate;
             }
@@ -696,6 +694,9 @@ impl BatteryController {
                 }
                 if self.level <= BatteryLevel::GpuStop {
                     actions.push("start_cpu".into());
+                }
+                if self.level == BatteryLevel::Normal {
+                    actions.push("start_background".into());
                 }
                 if self.shutdown_scheduled {
                     self.shutdown_scheduled = false;
@@ -862,12 +863,16 @@ mod tests {
         assert!(d.actions.contains(&"schedule_shutdown".to_string()));
         let d = c.update(&reading(10.0, true));
         assert!(!c.shutdown_scheduled());
+        assert_eq!(d.level, BatteryLevel::Normal);
         assert!(d.events.iter().any(|e| e.kind == "battery.ac.connected"));
         assert!(d
             .events
             .iter()
             .any(|e| e.kind == "battery.shutdown.cancelled"));
         assert!(d.actions.contains(&"cancel_shutdown".to_string()));
+        assert!(d.actions.contains(&"start_gpu".to_string()));
+        assert!(d.actions.contains(&"start_cpu".to_string()));
+        assert!(d.actions.contains(&"start_background".to_string()));
     }
 
     #[test]
@@ -884,14 +889,40 @@ mod tests {
     }
 
     #[test]
-    fn restore_requires_forty_percent_on_ac() {
+    fn ac_immediately_unlocks_all_services() {
         let mut c = BatteryController::new(BatteryPolicy::default());
         c.update(&reading(25.0, false));
         assert_eq!(c.level(), BatteryLevel::Low);
-        c.update(&reading(35.0, true));
-        assert_eq!(c.level(), BatteryLevel::Low);
-        let d = c.update(&reading(41.0, true));
+        let d = c.update(&reading(10.0, false));
+        assert_eq!(d.level, BatteryLevel::Emergency);
+        assert!(c.shutdown_scheduled());
+
+        // Plugging in the charger at 5% must lift every restriction at once,
+        // start CPU/GPU/background services and cancel the pending shutdown.
+        let d = c.update(&reading(5.0, true));
         assert_eq!(d.level, BatteryLevel::Normal);
+        assert!(!c.shutdown_scheduled());
+        for action in [
+            "start_gpu",
+            "start_cpu",
+            "start_background",
+            "cancel_shutdown",
+        ] {
+            assert!(
+                d.actions.contains(&action.to_string()),
+                "missing action {action}: {:?}",
+                d.actions
+            );
+        }
+        assert!(d
+            .events
+            .iter()
+            .any(|e| e.kind == "battery.shutdown.cancelled"));
+
+        // Unplugging at 5% immediately applies the battery bands again.
+        let d = c.update(&reading(5.0, false));
+        assert_eq!(d.level, BatteryLevel::Shutdown);
+        assert!(c.shutdown_scheduled());
     }
 
     #[test]

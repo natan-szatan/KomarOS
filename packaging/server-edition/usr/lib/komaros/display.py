@@ -181,7 +181,10 @@ def draw(stdscr):
                 eta = f"  do pełna ~{b['time_to_full_min']} min"
             line(" BATERIA", curses.color_pair(4) | curses.A_BOLD)
             line(f"  {pct_text:>4}  {bar(pct if isinstance(pct, (int, float)) else 0, max(10, min(34, w - 34)))}  {charging}")
-            line(f"  {ac_text} | profil: {level} | następny próg: {nxt}%{eta}")
+            if ac is True:
+                line(f"  {ac_text} | profil: {level} | pełna moc, bez ograniczeń")
+            else:
+                line(f"  {ac_text} | profil: {level} | następny próg: {nxt}%{eta}")
             if battery.get("shutdown_scheduled"):
                 line(f"  ! PLANOWANE WYŁĄCZENIE: {battery.get('shutdown_deadline') or 'wkrótce'}", curses.color_pair(2) | curses.A_BOLD)
             line()
