@@ -181,13 +181,21 @@ anything, by design.
   `objdump`/binary inspection of `komaros` and `komarosd` shows a maximum
   requirement of `GLIBC_2.34`, compatible with bookworm.
 
-## KomarOS Server Edition 0.3.1 (2026-12-16, pre-release)
+## KomarOS Server Edition 0.3.2 (2026-12-17, pre-release)
 
-- **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.1>
-  with `KomarOS-Server-x86_64.iso` (Debian 13 trixie, 2,139,095,040 bytes,
-  SHA-256 `1e2895583d867c38b731dde0d961fbe4d8ccca89554ded34674b6ee9b12de6b6`),
-  `komaros_0.3.1_amd64.deb`, `komaros-installer_0.3.1_amd64.deb`,
+- **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.2>
+  with `KomarOS-Server-x86_64.iso` (Debian 13 trixie, 2,099,478,528 bytes,
+  SHA-256 `d4b5caaa1c9cd4748f9afba45c214c6c1d98dbc6b1204bc81a332b72dd453c71`),
+  `komaros_0.3.2_amd64.deb`, `komaros-installer_0.3.2_amd64.deb`,
   `SHA256SUMS` and `manifest.json`.
+- **Installer fixes from user reports:** the ISO target now contains
+  `grub2-common`, `grub-efi-amd64-bin`, `grub-pc-bin`, `os-prober`,
+  `efibootmgr`, `mtools` and `util-linux-extra` (`hwclock`), fixing the
+  Calamares bootloader error (`grub-install` exit 127) and the missing
+  `hwclock` command on Debian 13. The ISO validator requires
+  `grub-install`, `grub-mkconfig`, `hwclock`, and both EFI/BIOS GRUB module
+  trees. Optional packages were trimmed so the image stays strictly below the
+  2 GiB GitHub release asset limit.
 - **Build:** Rust binaries built inside a Debian 13 debootstrap chroot with
   current stable Rust; no Docker registry dependency.
 - **QEMU verification (Server 0.3.0 ISO, same code paths):**
