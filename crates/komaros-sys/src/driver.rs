@@ -233,8 +233,11 @@ fn plan_linux(vendor: GpuVendor) -> DriverPlan {
                     "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {packages} || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {packages})"
                 )
             };
-            plan.steps
-                .push(step("Install the Intel Vulkan/firmware stack", &install, true));
+            plan.steps.push(step(
+                "Install the Intel Vulkan/firmware stack",
+                &install,
+                true,
+            ));
             plan.rollback = vec![step(
                 "Remove the Intel user-space drivers",
                 "apt-get remove -y mesa-vulkan-drivers firmware-intel-graphics firmware-misc-nonfree || true",

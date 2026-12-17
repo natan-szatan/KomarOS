@@ -876,13 +876,7 @@ pub fn apply_deb_checked(
     port: u16,
     expected_version: &str,
 ) -> Result<ApplyResult> {
-    apply_deb_inner(
-        paths,
-        deb_path,
-        expected_sha,
-        port,
-        Some(expected_version),
-    )
+    apply_deb_inner(paths, deb_path, expected_sha, port, Some(expected_version))
 }
 
 #[cfg(target_os = "linux")]

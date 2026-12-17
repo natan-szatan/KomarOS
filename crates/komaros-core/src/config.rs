@@ -546,8 +546,7 @@ impl Config {
     /// Server Edition releases use tags like `server-v0.3.4`; older configs
     /// did not carry `updates.tag_prefix`, so infer it from the edition.
     fn normalize_edition(&mut self) {
-        if self.edition.eq_ignore_ascii_case("server")
-            && self.updates.tag_prefix.trim().is_empty()
+        if self.edition.eq_ignore_ascii_case("server") && self.updates.tag_prefix.trim().is_empty()
         {
             self.updates.tag_prefix = "server-v".into();
         }
@@ -674,7 +673,11 @@ mod tests {
     fn server_edition_infers_update_tag_prefix() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("server.toml");
-        std::fs::write(&path, "edition = \"server\"\n[updates]\nsource = \"github\"\n").unwrap();
+        std::fs::write(
+            &path,
+            "edition = \"server\"\n[updates]\nsource = \"github\"\n",
+        )
+        .unwrap();
         let cfg = Config::load(&path).unwrap();
         assert_eq!(cfg.updates.tag_prefix, "server-v");
     }

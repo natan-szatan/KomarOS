@@ -1023,7 +1023,10 @@ async fn run(paths: AppPaths) -> Result<(), String> {
                 print_json(&serde_json::to_value(&detection).map_err(|e| e.to_string())?);
                 return Ok(());
             }
-            info(format!("KomarOS {} GPU drivers and firmware", komaros_core::VERSION));
+            info(format!(
+                "KomarOS {} GPU drivers and firmware",
+                komaros_core::VERSION
+            ));
             if detection.gpus.is_empty() {
                 warn("gpu", "no GPU detected by lspci/vulkan");
             }
@@ -1032,7 +1035,11 @@ async fn run(paths: AppPaths) -> Result<(), String> {
                     "  gpu: {} | vendor: {:?} | kernel driver: {} | VRAM: {} MB | backends: {}{}",
                     gpu.name,
                     gpu.vendor,
-                    if gpu.driver_version.is_empty() { "-" } else { &gpu.driver_version },
+                    if gpu.driver_version.is_empty() {
+                        "-"
+                    } else {
+                        &gpu.driver_version
+                    },
                     gpu.vram_total_mb,
                     if gpu.compute_backends.is_empty() {
                         "none".to_string()

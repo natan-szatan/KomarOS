@@ -63,9 +63,9 @@ pub fn detect() -> GpuDetection {
         detection.probes.push("vulkaninfo".into());
     }
     if vulkan_names.is_empty() {
-        detection
-            .notes
-            .push("no hardware Vulkan device found (llvmpipe/software only or vulkaninfo missing)".into());
+        detection.notes.push(
+            "no hardware Vulkan device found (llvmpipe/software only or vulkaninfo missing)".into(),
+        );
     } else {
         detection.notes.push(format!(
             "hardware Vulkan devices: {}",
@@ -495,11 +495,7 @@ fn parse_lspci_driver_output(output: &str) -> HashMap<String, String> {
     let mut current = String::new();
     for line in output.lines() {
         if !line.starts_with(char::is_whitespace) && !line.trim().is_empty() {
-            current = line
-                .split_whitespace()
-                .next()
-                .unwrap_or("")
-                .to_string();
+            current = line.split_whitespace().next().unwrap_or("").to_string();
             continue;
         }
         if let Some((_, driver)) = line.split_once("Kernel driver in use:") {
@@ -616,19 +612,20 @@ mod tests {
         let gpus: Vec<_> = entries
             .iter()
             .filter(|entry| is_gpu_class(&entry.class))
-            .map(|entry| {
-                compose_gpu_name(&short_vendor_name(&entry.vendor), &entry.device)
-            })
+            .map(|entry| compose_gpu_name(&short_vendor_name(&entry.vendor), &entry.device))
             .collect();
-        assert_eq!(
-            gpus,
-            vec!["Intel HD Graphics 5500", "AMD Radeon R5 M330"]
-        );
+        assert_eq!(gpus, vec!["Intel HD Graphics 5500", "AMD Radeon R5 M330"]);
         let drivers = parse_lspci_driver_output(
             "0000:00:02.0 VGA compatible controller: Intel\n\tKernel driver in use: i915\n0000:01:00.0 Display controller: AMD\n\tKernel driver in use: radeon\n",
         );
-        assert_eq!(drivers.get("0000:00:02.0").map(String::as_str), Some("i915"));
-        assert_eq!(drivers.get("0000:01:00.0").map(String::as_str), Some("radeon"));
+        assert_eq!(
+            drivers.get("0000:00:02.0").map(String::as_str),
+            Some("i915")
+        );
+        assert_eq!(
+            drivers.get("0000:01:00.0").map(String::as_str),
+            Some("radeon")
+        );
     }
 
     #[test]

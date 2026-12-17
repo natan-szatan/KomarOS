@@ -166,13 +166,7 @@ fn github_check_accepts_server_tag_with_manifest_version() {
     );
     std::env::set_var("KOMAROS_GITHUB_API", &base);
     let check = check_github_prefixed(
-        "0.3.3",
-        "owner",
-        "KomarOS",
-        "beta",
-        &public,
-        None,
-        "server-v",
+        "0.3.3", "owner", "KomarOS", "beta", &public, None, "server-v",
     )
     .unwrap();
     std::env::remove_var("KOMAROS_GITHUB_API");

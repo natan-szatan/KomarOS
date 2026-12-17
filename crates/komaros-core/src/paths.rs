@@ -67,9 +67,8 @@ impl AppPaths {
             #[cfg(target_os = "linux")]
             {
                 let server_config = Path::new("/etc/komaros/server.toml");
-                let server_unit = Path::new(
-                    "/etc/systemd/system/multi-user.target.wants/komaros-api.service",
-                );
+                let server_unit =
+                    Path::new("/etc/systemd/system/multi-user.target.wants/komaros-api.service");
                 let has_env_home = std::env::var_os("KOMAROS_HOME")
                     .map(|v| !v.is_empty())
                     .unwrap_or(false);
