@@ -261,7 +261,7 @@ if [ -d /run/systemd/system ] && [ -z "${DPKG_ROOT:-}" ]; then
             if [ ! -f "/etc/komaros/$cfg" ] && [ -f "/usr/share/komaros/server/$cfg" ]; then
                 install -m 0664 -o root -g komaros "/usr/share/komaros/server/$cfg" "/etc/komaros/$cfg"
             elif [ -f "/etc/komaros/$cfg" ] && [ -f "/usr/share/komaros/server/$cfg" ]; then
-                if grep -qE 'qwen3-0\.6b-instruct|context = 2048|context_tokens = 2048' "/etc/komaros/$cfg"; then
+                if grep -qE '^(model_name = "qwen3-0\.6b-instruct"|model = "/opt/komaros/models/qwen3-0\.6b-instruct|default_model = "qwen3-0\.6b-instruct"|context = 2048|context_tokens = 2048)' "/etc/komaros/$cfg"; then
                     install -m 0664 -o root -g komaros "/usr/share/komaros/server/$cfg" "/etc/komaros/$cfg"
                 fi
             fi

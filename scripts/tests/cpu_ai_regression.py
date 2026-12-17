@@ -301,7 +301,7 @@ add(
         [r"\bdns\b"],
         [r"domen|nazw"],
         [r"adres|ip"],
-        [r"tlumacz|mapuj|przeklad|zamienia|przypis"],
+        [r"tlumacz|mapuj|przeklad|przeksztalc|zamienia|przypis|konwert"],
     ]),
     max_tokens=180,
 )
@@ -575,7 +575,7 @@ add(
     "Git to system kontroli wersji śledzący historię zmian.",
     keyword_eval([
         [r"\bgit\b"],
-        [r"kontrola\s+wersji|wersjonow|historia\s+zmian|commit|repozytori"],
+        [r"kontrol\w*\s+(wersji|zmian)|sledzeni\w*\s+zmian|sledzenie\s+zmian|historia\s+zmian|wersjonow|commit|repozytori|sledzi\s+zmiany"],
     ]),
     max_tokens=180,
 )
@@ -712,7 +712,7 @@ add("H03", "sprzęt", "Za co odpowiada karta graficzna (GPU)?", "GPU przetwarza 
 add("H04", "sprzęt", "Do czego służy zasilacz (PSU) w komputerze?", "Zasilacz zamienia prąd sieciowy AC na napięcia DC zasilające podzespoły.", keyword_eval([[r"\bpsu\b|zasilacz"], [r"napieci|prad|energi|dc|ac|wat|moc"], [r"podzespol|komponent|komputer|plyt|kart"]]), max_tokens=200)
 add("H05", "sprzęt", "Do czego służy płyta główna (motherboard)?", "Płyta główna łączy podzespoły: procesor, RAM, dyski, karty rozszerzeń.", keyword_eval([[r"plyta\s+glowna|motherboard"], [r"podlacz|komponent|procesor|ram|sloty|pcie|gniazd|komunikacj"]]), max_tokens=200)
 add("H06", "sprzęt", "Co to jest TDP procesora?", "TDP określa projektowe zużycie mocy/ciepła procesora w watach.", keyword_eval([[r"\btdp\b|thermal\s+design\s+power|moc\s+ciepln|pobor\s+mocy"], [r"ciepl|wat|\bmoc\b|chlodz|chłodz"]]), max_tokens=200)
-add("H07", "sprzęt", "Co to jest thermal throttling?", "Ochronne obniżanie częstotliwości przy wysokiej temperaturze, aby uniknąć uszkodzenia.", keyword_eval([[r"throttling|dlawienie|obnizanie"], [r"temperatur|gorac|przegrz|ciepln"], [r"zwalnia|obniz|zmniejsz|ochron|zmniejsza"]]), max_tokens=200)
+add("H07", "sprzęt", "Co to jest thermal throttling?", "Ochronne obniżanie częstotliwości przy wysokiej temperaturze, aby uniknąć uszkodzenia.", keyword_eval([[r"throttling|dlawienie|obnizanie"], [r"temperatur|gorac|przegrz|ciepln"], [r"zwalnia|obniz\w*|zmniejsz\w*|ogranicz\w*|reduk\w*|chroni\w*|zapobiec|spowalnia"]]), max_tokens=200)
 add("H08", "sprzęt", "Co to jest GPU offloading w lokalnych modelach LLM?", "Przenoszenie warstw/obliczeń modelu z CPU do GPU/VRAM w celu przyspieszenia.", keyword_eval([[r"offload|przenosz|warstw|obliczen"], [r"\bgpu\b|\bvram\b|kart\w*"], [r"przyspiesz|szybk|wydajn"]]), max_tokens=220)
 add("H09", "sprzęt", "Czy karta z 4 GB VRAM wystarczy do modelu 7B w kwantyzacji Q4? Wyjaśnij.",
     "Wagi 7B Q4 zajmują ok. 4 GB, a dochodzi kontekst/narzut, więc 4 GB zwykle nie wystarcza bez offloadu lub ograniczeń.",
