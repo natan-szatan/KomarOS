@@ -181,6 +181,47 @@ anything, by design.
   `objdump`/binary inspection of `komaros` and `komarosd` shows a maximum
   requirement of `GLIBC_2.34`, compatible with bookworm.
 
+## KomarOS Server Edition 0.3.3 (2026-12-17, pre-release)
+
+- **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.3>
+  with `KomarOS-Server-x86_64.iso` (Debian 13 trixie, 2,099,478,528 bytes,
+  SHA-256 `993a5cb17644f1455177b8d7b3127aae04421d249e29168e4b3209f5d0589422`),
+  `komaros_0.3.3_amd64.deb`, `komaros-installer_0.3.3_amd64.deb`,
+  `SHA256SUMS` and `manifest.json`.
+- **Bootloader exit code 1 fixed:** Debian's `calamares` package ships no
+  default module configuration, so the Server ISO had no
+  `/etc/calamares/modules/mount.conf`. The Calamares `mount` module therefore
+  ran with an empty `extraMounts` list: the target chroot had only the root and
+  EFI partitions, without `/proc`, `/sys`, `/dev`, `/run`, `/run/udev`,
+  `/dev/pts` or `efivarfs`. Reproduced in UEFI QEMU: without those mounts the
+  exact Calamares command fails with exit code 1
+  (`grub-install: error: cannot find a device for /boot/efi (is /dev mounted?)`);
+  with the mounts present the command prints
+  `Installation finished. No error reported.`
+- **ISO contents:** added `mount.conf`, `fstab.conf`, `machineid.conf`,
+  `grubcfg.conf`, `initramfs.conf` and `umount.conf` under
+  `/etc/calamares/modules/`. The ISO validator now requires those files and
+  checks that `mount.conf` contains the proc, sysfs, /dev, /run, /run/udev,
+  /dev/pts and efivarfs entries.
+- **Full install verified in QEMU (0.3.3 ISO):** Calamares installed KomarOS
+  Server to a 16 GB QCOW2 disk in UEFI QEMU (TCG) through the full GUI flow:
+  erase disk / GPT + 512 MiB ESP + ext4 root, users, summary, install and
+  "All done". The Calamares log confirmed the target chroot had `efivarfs`
+  mounted at `/sys/firmware/efi/efivars`; the bootloader step completed without
+  an error dialog. The installed disk booted Debian 13 (kernel
+  6.12.122+deb13-amd64) and `GET /healthz` returned HTTP 200:
+  `{"database":true,"edition":"server","ok":true,"product":"KomarOS","version":"0.3.3"}`.
+  First-boot hardware audit ran in the VM (Vulkan via llvmpipe, OpenCL
+  PoCL/CPU).
+- **Test caveat:** the QEMU launcher recreated the OVMF variable store before
+  the second (installed-disk) boot, so GRUB was started from the fallback path
+  and the installed GRUB menu was loaded once manually with
+  `configfile (hd0,gpt2)/boot/grub/grub.cfg`. Automatic boot from the NVRAM
+  `KomarOS-Server` entry created by `grub-install` and the shim fallback copy
+  were not exercised in that run; check those on the physical laptop/KVM.
+- **Build:** Rust binaries built inside a Debian 13 debootstrap chroot; Server
+  ISO built with live-build and validated before the release step.
+
 ## KomarOS Server Edition 0.3.2 (2026-12-17, pre-release)
 
 - **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.2>
@@ -216,8 +257,9 @@ anything, by design.
 
 ## Remaining work before marking the release stable
 
-1. Complete a Calamares installation on hardware or a KVM-enabled host and boot
-   the installed disk; verify `komaros doctor`, the panel and first boot.
+1. Confirm automatic UEFI boot from the NVRAM entry (and the shim fallback
+   layout) on the physical Lenovo G50-80 or a KVM-enabled host; the 0.3.3
+   QEMU install itself and the installed system boot were verified.
 2. Run the Server first-boot audit on the actual Lenovo G50-80; verify battery
    percentages/health, GPU PCI ID, amdgpu/radeon driver and Vulkan/OpenCL
    availability.
