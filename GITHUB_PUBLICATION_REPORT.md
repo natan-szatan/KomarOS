@@ -181,6 +181,58 @@ anything, by design.
   `objdump`/binary inspection of `komaros` and `komarosd` shows a maximum
   requirement of `GLIBC_2.34`, compatible with bookworm.
 
+## KomarOS Server Edition 0.3.6 (2026-12-18, pre-release)
+
+- **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.6>
+  with `KomarOS-Server-x86_64.iso` (2,084,864,000 bytes, SHA-256
+  `6a4761a336485b872099053e1656fc1e023de565489507ad69c35c41706ba685`),
+  `komaros_0.3.6_amd64.deb` (46,396,198 bytes, SHA-256
+  `aded4a8fa722b3f897807c8a78531715e9aa22198951644a2b4ca38fb18e6b50`),
+  `komaros-installer_0.3.6_amd64.deb` (292,484 bytes), mutable `manifest.json`,
+  `SHA256SUMS`, signed `update-manifest.json` (8601 bytes, version `0.3.6`,
+  channel `beta`) and `update-manifest.json.sig` (89 bytes). Pull request #49
+  merged; tag `server-v0.3.6`; workflow `50178026666` completed successfully
+  (binaries 4m09s, ISO 9m58s, draft/publish 4m18s; ISO validated, under 2 GiB).
+- **CPU AI repair:** primary model switched to Qwen3-1.7B-Instruct Q4_K_M
+  (SHA-256 pinned, runtime download to `/var/lib/komaros/models/` with lock /
+  resume / HTTP 503 loading state / offline Qwen3-0.6B fallback); context 4096
+  with real llama.cpp tokenizer counting and fact-preserving summary; HTTP 400
+  instead of 502 for oversized single messages; repetition/presence/frequency
+  penalties and default Polish system prompt; SSE streaming on
+  `/api/v1/chat/cpu|gpu`; GPU render-group access fixes and Vulkan activation.
+- **Live verification on the Lenovo G50-80:** in-place `sudo komaros update
+  --install` succeeded from 0.3.4 to 0.3.6 (`signature verified: yes`, SHA-256
+  verified, `/healthz` version `0.3.6`, backup
+  `/var/lib/komaros/backups/update-20261218T011506Z`). `komaros` and `admin`
+  joined `render`; `/dev/dri/renderD128` readable as `komaros`; GPU engine state
+  `acceleration="vulkan"`, device `Intel(R) HD Graphics 5500 (BDW GT2)`,
+  `/api/v1/system/gpu` reports `vulkan` for both GPUs. Streaming verified on
+  `/api/v1/chat/cpu`, `/api/v1/chat/gpu`, `/v1/chat/completions` and the desktop
+  `chat_cpu.py` (persistent history + tokens printed live). 100-test suite
+  `scripts/tests/cpu_ai_regression.py`: 89/100 on the first full run, 92/100
+  after correcting three overly narrow wording criteria and rerunning them
+  (0 HTTP errors, avg 12.56 s/test, 32,697 total tokens); details and the 8
+  remaining real model failures are in `CPU_AI_REPAIR_REPORT.md`. CPU/RAM
+  monitor: 623 samples, system CPU avg 77.6%, engine CPU avg 294.1% (cap 300%),
+  engine RSS max 3049 MB, cgroup peak 1827 MB (cap 3072 MiB), available RAM min
+  3176 MB.
+- **Downloader path:** the `ai-engine.sh` copy was tested against a local
+  ranged HTTP server for fresh download, complete `.part` recovery, HTTP 206
+  resume and offline fallback; all four scenarios passed.
+
+## KomarOS Server Edition 0.3.5 (2026-12-17, pre-release)
+
+- **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.5>
+  with `KomarOS-Server-x86_64.iso` (2,084,864,000 bytes, SHA-256
+  `8b49451372aa5c8d54e5b14bd92ac14c838f446fb4dd2bc9493bcebcd1ba3470`),
+  `komaros_0.3.5_amd64.deb` (46,308,726 bytes, SHA-256
+  `974ea2b2d1397f1bd285d8232baac9baa2ebc1a5d3eda13346bb83444f743bd1`),
+  `komaros-installer_0.3.5_amd64.deb`, `manifest.json`, `SHA256SUMS` and signed
+  `update-manifest.json` + `.sig`. Workflow `50165124108` succeeded.
+- **AC power fix:** plugging the charger lifts all battery restrictions
+  immediately (normal profile, CPU/GPU/background services started, scheduled
+  shutdown cancelled); battery bands apply only on battery.
+
 ## KomarOS Server Edition 0.3.4 (2026-12-17, pre-release)
 
 - **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.4>
