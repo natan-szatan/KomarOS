@@ -181,6 +181,50 @@ anything, by design.
   `objdump`/binary inspection of `komaros` and `komarosd` shows a maximum
   requirement of `GLIBC_2.34`, compatible with bookworm.
 
+## KomarOS Server Edition 0.3.4 (2026-12-17, pre-release)
+
+- **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.4>
+  with `KomarOS-Server-x86_64.iso` (2,084,864,000 bytes, SHA-256
+  `d5b26c881e22ff549ee2a35a394f52de440725575d9fb03b0e8c34378134f424`),
+  `komaros_0.3.4_amd64.deb` (46,304,166 bytes, includes the Vulkan
+  llama.cpp server), `komaros-installer_0.3.4_amd64.deb`,
+  `update-manifest.json`, `update-manifest.json.sig`, `manifest.json` and
+  `SHA256SUMS`.
+- **Console/TTY fixes from the physical-laptop report:** first-boot audit logs
+  go to the journal instead of tty1; the installed GRUB command line uses
+  `quiet loglevel=3` (suppresses the harmless Lenovo ACPI BIOS errors on the
+  console); tty1 status panel runs under `/usr/lib/komaros/tty1.sh` so `q` or
+  Ctrl+C closes the panel and starts a login prompt, with logout returning to
+  the panel; `getty@tty2` is enabled as an emergency console (`Ctrl+Alt+F2`).
+- **GPU detection and drivers:** fixed `lspci -mm` parsing (vendor field was
+  used as the GPU name, hiding `Intel HD Graphics 5500` and `AMD Radeon
+  R5 M330`); per-GPU kernel driver and VRAM are read; Vulkan is only claimed
+  for a matching hardware Vulkan device (llvmpipe excluded). The pinned
+  Vulkan llama.cpp server (`b13171`, SHA-256
+  `40233e459624654c2d05cc4e43df51c3072be4ac255e3d83e69380fe1a2708b0`) is
+  bundled at `/opt/komaros/llama-vulkan/llama-server`, and
+  `firmware-intel-graphics`/`firmware-misc-nonfree` are added to the ISO's
+  existing AMD/WiFi/Ethernet firmware and Mesa Vulkan drivers. New
+  `komaros drivers` status and `sudo komaros drivers --install` command.
+- **Server in-place updates implemented and published:** release workflow
+  signs `update-manifest.json` with Ed25519 and publishes the signature.
+  Server config uses `tag_prefix = "server-v"`; updater selects Server tags
+  and verifies the manifest version against the stripped tag. New
+  `sudo komaros update --install` performs check, download, SHA-256 verify,
+  package install, Server unit restarts and `/healthz` version check with
+  rollback. CLI auto-detects the Server config/data directory when run with
+  sudo; the panel shows update availability.
+- **Verification:** PR #46 CI passed (Ubuntu/Windows tests, release build,
+  structure, secret scan). Server ISO built and passed the extended validator
+  (including Vulkan binary, `mount.conf`, GRUB, hwclock and size guard
+  below 2 GiB). Published signature was verified locally with the configured
+  Ed25519 public key; the manifest SHA-256 matches the published `.deb`; a
+  live `komaros update --check` against the published GitHub release returned
+  `signature_verified: true`, `latest: 0.3.4`, and the signed Server `.deb`
+  URL. The 0.3.3 ISO already completed a full Calamares QCOW2 install and
+  installed-system boot in QEMU TCG; 0.3.4's console/GPU/updater changes were
+  not re-run end-to-end on the physical G50-80 yet.
+
 ## KomarOS Server Edition 0.3.3 (2026-12-17, pre-release)
 
 - **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.3>
@@ -257,12 +301,12 @@ anything, by design.
 
 ## Remaining work before marking the release stable
 
-1. Confirm automatic UEFI boot from the NVRAM entry (and the shim fallback
-   layout) on the physical Lenovo G50-80 or a KVM-enabled host; the 0.3.3
-   QEMU install itself and the installed system boot were verified.
-2. Run the Server first-boot audit on the actual Lenovo G50-80; verify battery
-   percentages/health, GPU PCI ID, amdgpu/radeon driver and Vulkan/OpenCL
-   availability.
-3. Confirm the live GitHub update check and signed update flow on a normal
-   network.
+1. Install 0.3.4 on the actual Lenovo G50-80 and confirm: tty1 panel/login,
+   `Ctrl+Alt+F2`, no ACPI console errors, real GPU names and whether Intel
+   HD 5500 Vulkan acceleration becomes active, plus `komaros drivers`.
+2. Verify `sudo komaros update --install` against the next signed Server
+   release on hardware (0.3.4 release check/signature/download was verified;
+   `apt` apply + service restart needs a running Debian 13 Server system).
+3. Confirm automatic UEFI boot from the NVRAM entry (and shim fallback) and
+   the remaining physical battery/health/OpenCL audit values.
 4. Then edit the release and clear the pre-release flag.
