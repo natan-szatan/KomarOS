@@ -26,9 +26,16 @@ time-to-full/empty) are `null` and listed in `unavailable`.
 | 10–6% | `emergency` | emergency event, shutdown scheduled in 120 s |
 | 5–0% | `shutdown` | immediate shutdown in at most 30 s |
 
-Escalation is immediate. Recovery requires hysteresis (`hysteresis = 2.0`) and
-on AC power requires reaching `restore_percent = 40%`; this prevents service
-flapping at a threshold.
+Escalation is immediate. On battery, recovery requires hysteresis
+(`hysteresis = 2.0`) to prevent service flapping at a threshold.
+
+**On AC power there are no battery restrictions:** plugging in the charger
+immediately switches the effective profile to `normal`, starts the CPU/GPU
+engines and background services (`background_services`), cancels any scheduled
+shutdown and allows full CPU/GPU work regardless of the current percentage
+(even below the old `restore_percent` value). The eight battery bands apply
+only while running on battery. `restore_percent` is kept in the policy schema
+for backward compatibility.
 
 ## Events
 
@@ -48,7 +55,9 @@ services, planned action, delay and status. Event types include
 - `GET /api/v1/battery/events?limit=100`
 - `WS /api/v1/battery/stream` — snapshot every second (bearer auth required)
 
-PLUGGING in AC cancels a scheduled shutdown (`cancel_shutdown_on_ac = true`).
+PLUGGING in AC cancels a scheduled shutdown (`cancel_shutdown_on_ac = true`)
+and immediately lifts every battery restriction and restarts the services that
+were stopped by battery policy.
 First boot and service restart apply the current policy again. The battery
 manager is protected by `OOMScoreAdjust=-900` and is started before the API.
 
@@ -56,5 +65,6 @@ manager is protected by `OOMScoreAdjust=-900` and is started before the API.
 
 `cargo test -p komaros-sys server_power` covers 100/60/40/30/20/15/10/5%
 bands, immediate escalation, hysteresis, AC connect/disconnect, shutdown
-scheduling and cancellation and 40% restore. `KOMAROS_BATTERY_DRY_RUN=1`
+scheduling and cancellation and immediate full unlock on AC (including 5%).
+`KOMAROS_BATTERY_DRY_RUN=1`
 allows the service loop to run without executing `systemctl`/`poweroff`.

@@ -206,6 +206,11 @@ fn handle_action(
             if controller.level().allowed_gpu() {
                 service_log.push(systemctl("start", &policy.gpu_service));
             }
+            if controller.level() == BatteryLevel::Normal {
+                for unit in &policy.background_services {
+                    service_log.push(systemctl("start", unit));
+                }
+            }
         }
         other => tracing::warn!(action = other, "unknown battery action"),
     }
@@ -264,6 +269,11 @@ pub async fn run_battery_manager() -> Result<(), KomarError> {
                     }
                     "start_cpu" => {
                         refreshed.push(systemctl("start", &p.cpu_service));
+                    }
+                    "start_background" => {
+                        for unit in &p.background_services {
+                            refreshed.push(systemctl("start", unit));
+                        }
                     }
                     "schedule_shutdown" => {
                         let secs = controller
