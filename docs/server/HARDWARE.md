@@ -48,12 +48,17 @@ Missing sensors are returned as `null`/unavailable, never as fabricated values.
 | --- | --- |
 | `komaros-api` | 512 MB (systemd MemoryMax) |
 | `komaros-battery-manager` | 128 MB |
-| `komaros-ai-cpu` | 1800 MB |
-| `komaros-ai-gpu` | 2500 MB |
+| `komaros-ai-cpu` | 3072 MB (Qwen3-1.7B Q4_K_M at 4096 ctx) |
+| `komaros-ai-gpu` | 3072 MB (Vulkan or CPU fallback) |
 | `komaros-code-runner` / agents / tools | 128 MB each |
 | `komaros-hardware-monitor` | 256 MB |
 | `komaros-display` | 128 MB |
-| Model files | 484 MB on disk (Q4_K_M) |
+| Model files | 1.28 GB primary in `/var/lib/komaros/models/` + 484 MB bundled 0.6B fallback |
 
-Only small Qwen3-0.6B models are bundled; both engines never load multi-GB
-models. Larger models can be added explicitly later with the same services.
+The Server ISO keeps the 0.6B model to stay below the 2 GiB GitHub asset
+limit; the primary Qwen3-1.7B model is downloaded and SHA-256-verified on first
+start. Both services mmap the same file, so the weights are shared in the page
+cache; the per-service anonymous RSS (KV cache + compute buffers) is bounded by
+`MemoryMax=3072M`. At 4096 context the laptop with 8 GB RAM fits both engines;
+8192 context was tested separately (see `CPU_AI_REPAIR_REPORT.md`) and is
+possible on one engine but leaves less headroom when both engines run.

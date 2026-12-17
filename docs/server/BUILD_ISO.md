@@ -36,7 +36,9 @@ masks it on the installed target.
 - Calamares + minimal Xorg/openbox live session (installer only).
 - KomarOS `.deb` packages, server config (`/etc/komaros/*.toml`), systemd
   units, Server Edition scripts and the TTY display.
-- Qwen3-0.6B-Instruct Q4_K_M and the CPU llama.cpp server (plus libraries).
+- Qwen3-0.6B-Instruct Q4_K_M (bundled offline fallback) and the CPU/Vulkan
+  llama.cpp servers (plus libraries). The primary Qwen3-1.7B Q4_K_M model is
+  downloaded by the engine on first start (it exceeds the 2 GiB ISO limit).
 - Firmware for Intel Wi-Fi/Bluetooth/sound, Realtek/Atheros/Broadcom Wi-Fi,
   AMD graphics, Mesa Vulkan and OpenCL tools.
 - Tool core, compilers/runtimes for the sandbox (Python, Node, Rust `rustc`,

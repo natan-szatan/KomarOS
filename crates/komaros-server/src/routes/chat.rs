@@ -5,6 +5,7 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::IntoResponse;
 use axum::Json;
 use futures_util::StreamExt;
+use komaros_ai::backend::AiBackend;
 use komaros_ai::types::{
     ChatMessage, ChatRequest, ChatResponse, SamplingParams, ToolCall, ToolDef, Usage,
 };
@@ -204,24 +205,294 @@ async fn resolve_model(state: &SharedState, requested: &str) -> ApiResult<String
     )))
 }
 
-fn build_request(
+/// Default system prompt used when a client does not send one. It is kept
+/// short on purpose: the CPU model has a small parameter count and long
+/// instructions dilute its attention.
+pub(crate) const DEFAULT_SYSTEM_PROMPT: &str = "\
+Jesteś asystentem AI w KomarOS. Odpowiadaj po polsku, krótko i konkretnie. \
+Rozpoznawaj literówki i brak polskich znaków. \
+Nie wymyślaj faktów ani kodu; jeśli czegoś nie wiesz, powiedz to wprost. \
+Nie masz dostępu do danych sprzętowych ani stanu systemu użytkownika. \
+Gdy pytanie dotyczy sprzętu użytkownika (GPU, RAM, CPU), nie zgaduj i nie pisz „nie mam GPU” — \
+napisz, że jako asystent nie znasz konfiguracji sprzętowej użytkownika i potrzebny jest odczyt danych systemowych. \
+Nie powtarzaj zdań. Kod podawaj kompletny w bloku markdown. \
+Przy matematyce podaj wynik i krótkie obliczenie. Odmawiaj niebezpiecznych działań.";
+
+/// Insert the default system prompt when the request has no system message.
+/// A client-provided prompt is always preserved.
+pub(crate) fn ensure_system_prompt(messages: &mut Vec<ChatMessage>) {
+    if !messages
+        .iter()
+        .any(|m| m.role == "system" && !m.content.trim().is_empty())
+    {
+        messages.insert(0, ChatMessage::system(DEFAULT_SYSTEM_PROMPT));
+    }
+}
+
+/// Drop the oldest non-system messages until the estimated prompt fits the
+/// configured context window (leaving room for the requested output). The
+/// newest user message and the system prompt are always kept.
+pub(crate) fn trim_messages(
+    mut messages: Vec<ChatMessage>,
+    context_tokens: u32,
+    reserve_tokens: u32,
+) -> Vec<ChatMessage> {
+    let budget = context_tokens
+        .saturating_sub(reserve_tokens.saturating_add(256))
+        .max(256) as usize;
+    let est = |m: &ChatMessage| (m.content.chars().count() / 4).max(1) + 4;
+    let mut total: usize = messages.iter().map(est).sum();
+    if total <= budget {
+        return messages;
+    }
+    let mut remaining_non_system = messages.iter().filter(|m| m.role != "system").count();
+    let mut drop_indices = Vec::new();
+    for (i, message) in messages.iter().enumerate() {
+        if total <= budget || message.role == "system" {
+            continue;
+        }
+        if remaining_non_system <= 2 {
+            break;
+        }
+        total = total.saturating_sub(est(message));
+        remaining_non_system -= 1;
+        drop_indices.push(i);
+    }
+    for i in drop_indices.into_iter().rev() {
+        messages.remove(i);
+    }
+    // If even the newest turn is larger than the window, truncate its content
+    // rather than letting the backend reject the request.
+    if total > budget {
+        let system_cost: usize = messages
+            .iter()
+            .filter(|m| m.role == "system")
+            .map(est)
+            .sum();
+        let max_chars = budget
+            .saturating_sub(system_cost)
+            .saturating_mul(4)
+            .saturating_sub(256);
+        if let Some(last) = messages.iter_mut().rev().find(|m| m.role != "system") {
+            if last.content.chars().count() > max_chars {
+                last.content = last.content.chars().take(max_chars).collect();
+            }
+        }
+    }
+    messages
+}
+
+/// Fit the message history into the real model context. For llama.cpp the
+/// token counts come from the model tokenizer (`/apply-template` + `/tokenize`);
+/// other backends fall back to an estimate. Older turns are replaced with a
+/// short model-written summary, never silently dropped. If even the system
+/// prompt plus the newest user message cannot fit, a readable error is
+/// returned instead of letting the backend fail with HTTP 502.
+pub(crate) async fn fit_messages_to_context(
+    backend: &dyn AiBackend,
+    model: &str,
+    mut messages: Vec<ChatMessage>,
+    context_tokens: u32,
+    reserve_tokens: u32,
+) -> Result<Vec<ChatMessage>, String> {
+    let budget = context_tokens
+        .saturating_sub(reserve_tokens.saturating_add(256))
+        .max(256);
+    let Some(mut total) = backend.count_prompt_tokens(model, &messages).await else {
+        return Ok(trim_messages(messages, context_tokens, reserve_tokens));
+    };
+    if total <= budget {
+        return Ok(messages);
+    }
+    let mut dropped: Vec<ChatMessage> = Vec::new();
+    loop {
+        if total <= budget {
+            break;
+        }
+        let non_system: Vec<usize> = messages
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.role != "system")
+            .map(|(i, _)| i)
+            .collect();
+        if non_system.len() <= 2 {
+            break;
+        }
+        dropped.push(messages.remove(non_system[0]));
+        total = match backend.count_prompt_tokens(model, &messages).await {
+            Some(count) => count,
+            None => return Ok(trim_messages(messages, context_tokens, reserve_tokens)),
+        };
+    }
+    // Keep only the newest non-system message if the last pair still does not
+    // fit. System prompts are never removed.
+    while total > budget {
+        let non_system: Vec<usize> = messages
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.role != "system")
+            .map(|(i, _)| i)
+            .collect();
+        if non_system.len() <= 1 {
+            break;
+        }
+        dropped.push(messages.remove(non_system[0]));
+        total = backend
+            .count_prompt_tokens(model, &messages)
+            .await
+            .unwrap_or(total);
+    }
+    if total > budget {
+        return Err(format!(
+            "request exceeds available context: prompt needs {total} tokens but only {budget} are available after reserving {reserve_tokens} output tokens (context {context_tokens}); shorten the message"
+        ));
+    }
+    if !dropped.is_empty() {
+        // Keep the summary prompt well inside the context window. Keep the
+        // earliest dropped turns (project setup/settings) first, then the most
+        // recent dropped turns, which are usually the most relevant.
+        let lines: Vec<String> = dropped
+            .iter()
+            .map(|message| {
+                let content: String = message.content.chars().take(400).collect();
+                format!("{}: {}\n", message.role, content)
+            })
+            .collect();
+        let mut head_end = 0usize;
+        let mut used_chars = 0usize;
+        while head_end < lines.len() {
+            let line_chars = lines[head_end].chars().count();
+            if used_chars + line_chars > 1500 {
+                break;
+            }
+            used_chars += line_chars;
+            head_end += 1;
+        }
+        let mut tail_start = lines.len();
+        while tail_start > head_end {
+            let line_chars = lines[tail_start - 1].chars().count();
+            if used_chars + line_chars > 3400 {
+                break;
+            }
+            used_chars += line_chars;
+            tail_start -= 1;
+        }
+        let mut transcript = String::new();
+        for line in &lines[..head_end] {
+            transcript.push_str(line);
+        }
+        if tail_start > head_end {
+            transcript.push_str("...\n");
+        }
+        for line in &lines[tail_start..] {
+            transcript.push_str(line);
+        }
+        let mut summary_request = ChatRequest::new(
+            model.to_string(),
+            vec![
+                ChatMessage::system(
+                    "Streść starszą część rozmowy po polsku w 2-4 krótkich punktach. Zachowaj fakty, ustalenia, liczby, nazwy, ustawienia i preferencje użytkownika. Nie dodawaj nowych informacji.",
+                ),
+                ChatMessage::user(transcript),
+            ],
+        );
+        summary_request.sampling = SamplingParams {
+            temperature: 0.2,
+            max_tokens: 200,
+            ..SamplingParams::default()
+        };
+        if let Ok(summary) = backend.generate(summary_request).await {
+            let text = summary.content.trim();
+            if !text.is_empty() {
+                let summary_message =
+                    ChatMessage::system(format!("[Podsumowanie starszej części rozmowy]\n{text}"));
+                let insert_at = messages.iter().take_while(|m| m.role == "system").count();
+                messages.insert(insert_at, summary_message);
+                let fits = match backend.count_prompt_tokens(model, &messages).await {
+                    Some(count) => count <= budget,
+                    None => false,
+                };
+                if !fits {
+                    messages.remove(insert_at);
+                }
+            }
+        }
+    }
+    Ok(messages)
+}
+
+fn state_run_dir() -> std::path::PathBuf {
+    if let Some(dir) = std::env::var_os("KOMAROS_RUN_DIR") {
+        return std::path::PathBuf::from(dir);
+    }
+    std::path::PathBuf::from("/run/komaros")
+}
+
+/// Returns the reason while an AI engine is still downloading its model, so
+/// chat endpoints answer with a readable 503 instead of a backend 502.
+pub(crate) fn engine_loading_reason(backend_id: &str) -> Option<String> {
+    if backend_id != "cpu" && backend_id != "gpu" {
+        return None;
+    }
+    let path = state_run_dir().join(format!("ai-{backend_id}-state.json"));
+    let text = std::fs::read_to_string(path).ok()?;
+    let value: Value = serde_json::from_str(&text).ok()?;
+    if value.get("acceleration").and_then(Value::as_str) == Some("loading") {
+        let reason = value
+            .get("reason")
+            .and_then(Value::as_str)
+            .unwrap_or("model jest pobierany w tle");
+        Some(format!(
+            "AI backend '{backend_id}' is not ready: {reason}; spróbuj ponownie za chwilę"
+        ))
+    } else {
+        None
+    }
+}
+
+async fn build_request(
     state: &SharedState,
     body: ChatCompletionRequest,
     model: &str,
-    messages: Vec<ChatMessage>,
+    mut messages: Vec<ChatMessage>,
     tools: Vec<ToolDef>,
-) -> ChatRequest {
+) -> ApiResult<ChatRequest> {
+    ensure_system_prompt(&mut messages);
     let config = state.config_snapshot();
-    let mut request = ChatRequest::new(model.to_string(), messages);
+    let defaults = SamplingParams::default();
     let sampling = SamplingParams {
         temperature: body.temperature.unwrap_or(config.ai.temperature),
-        top_p: body.top_p.unwrap_or(0.95),
-        top_k: body.top_k.unwrap_or(40),
-        max_tokens: body.max_tokens.unwrap_or(config.ai.max_tokens),
+        top_p: body.top_p.unwrap_or(defaults.top_p),
+        top_k: body.top_k.unwrap_or(defaults.top_k),
+        max_tokens: body
+            .max_tokens
+            .unwrap_or(config.ai.max_tokens)
+            .min(config.ai.max_tokens.max(1)),
         stop: parse_stop(body.stop),
         seed: body.seed,
-        repeat_penalty: 1.1,
+        repeat_penalty: defaults.repeat_penalty,
+        repeat_last_n: defaults.repeat_last_n,
+        presence_penalty: defaults.presence_penalty,
+        frequency_penalty: defaults.frequency_penalty,
     };
+    let max_tokens = sampling.max_tokens;
+    let backend = state
+        .registry
+        .pick(Some(&config.ai.default_backend), model)
+        .map_err(ApiError)?;
+    if let Some(reason) = engine_loading_reason(backend.id()) {
+        return Err(ApiError(KomarError::Unavailable(reason)));
+    }
+    let messages = fit_messages_to_context(
+        backend.as_ref(),
+        &state.registry.strip_prefix(model),
+        messages,
+        config.ai.context_tokens,
+        max_tokens,
+    )
+    .await
+    .map_err(|e| ApiError(KomarError::BadRequest(e)))?;
+    let mut request = ChatRequest::new(model.to_string(), messages);
     request.sampling = sampling;
     request.tools = tools;
     request.json_mode = body
@@ -235,7 +506,7 @@ fn build_request(
         .keep_alive_secs
         .or(Some(config.ai.keep_alive_secs))
         .filter(|s| *s > 0);
-    request
+    Ok(request)
 }
 
 // --------------------------------------------------------------- builtin tools
@@ -418,7 +689,8 @@ pub async fn chat_completions(
             &model,
             messages.clone(),
             tools.clone(),
-        );
+        )
+        .await?;
         let backend = state
             .registry
             .pick(Some(&state.config_snapshot().ai.default_backend), &model)
@@ -456,6 +728,11 @@ pub async fn chat_completions(
         // Continue the loop without returning the intermediate tool-call turn.
     };
     response.usage = accumulated_usage;
+    if response.content.trim().is_empty() && response.tool_calls.is_empty() {
+        return Err(ApiError(KomarError::Backend(
+            "model returned an empty response; spróbuj ponownie".into(),
+        )));
+    }
 
     state
         .store
@@ -646,7 +923,7 @@ pub async fn chat_stream(
         }
     }
     let tools = parse_tools(body.tools.clone());
-    let request = build_request(&state, body.clone(), &model, messages, tools);
+    let request = build_request(&state, body.clone(), &model, messages, tools).await?;
     let backend = state
         .registry
         .pick(Some(&state.config_snapshot().ai.default_backend), &model)
@@ -664,6 +941,8 @@ pub async fn chat_stream(
         let id = ids::new_id("chat");
         let created = chrono::Utc::now().timestamp();
         let mut first = true;
+        let mut had_tool_calls = false;
+        let mut had_error = false;
         while let Some(item) = stream.next().await {
             match item {
                 Ok(chunk) => {
@@ -694,6 +973,7 @@ pub async fn chat_stream(
                         yield Ok(Event::default().data(value.to_string()));
                     }
                     if !chunk.tool_calls.is_empty() {
+                        had_tool_calls = true;
                         let value = json!({
                             "id": id, "object": "chat.completion.chunk", "created": created,
                             "model": model_bg,
@@ -715,11 +995,20 @@ pub async fn chat_stream(
                     }
                 }
                 Err(e) => {
+                    had_error = true;
                     let value = json!({"error": {"message": e.to_string(), "type": "backend_error"}});
                     yield Ok(Event::default().data(value.to_string()));
                     break;
                 }
             }
+        }
+        if content.trim().is_empty() && !had_tool_calls && !had_error {
+            let value = json!({"error": {
+                "message": "model returned an empty response; spróbuj ponownie",
+                "type": "backend_error",
+                "code": "empty_response"
+            }});
+            yield Ok(Event::default().data(value.to_string()));
         }
         yield Ok(Event::default().data("[DONE]"));
 
@@ -817,7 +1106,8 @@ pub async fn responses(
         &model,
         chat.messages.iter().map(convert_message_ref).collect(),
         vec![],
-    );
+    )
+    .await?;
     let backend = state
         .registry
         .pick(Some(&state.config_snapshot().ai.default_backend), &model)
@@ -828,6 +1118,11 @@ pub async fn responses(
     };
     let response = backend.generate(call).await.map_err(ApiError)?;
     let _ = principal;
+    if response.content.trim().is_empty() {
+        return Err(ApiError(KomarError::Backend(
+            "model returned an empty response; spróbuj ponownie".into(),
+        )));
+    }
     Ok(Json(json!({
         "id": response.id,
         "object": "response",
@@ -1125,3 +1420,43 @@ pub async fn search_sessions(
 
 #[allow(dead_code)]
 fn _unused(_: Session, _: Instant) {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ensure_system_prompt_injects_default_only_when_missing() {
+        let mut messages = vec![ChatMessage::user("hej")];
+        ensure_system_prompt(&mut messages);
+        assert_eq!(messages[0].role, "system");
+        assert_eq!(messages[0].content, DEFAULT_SYSTEM_PROMPT);
+        assert_eq!(messages.len(), 2);
+
+        let mut with_custom = vec![
+            ChatMessage::system("własny prompt"),
+            ChatMessage::user("hej"),
+        ];
+        ensure_system_prompt(&mut with_custom);
+        assert_eq!(with_custom.len(), 2);
+        assert_eq!(with_custom[0].content, "własny prompt");
+    }
+
+    #[test]
+    fn trim_messages_keeps_system_and_newest_turn() {
+        let mut messages = vec![ChatMessage::system("system rules")];
+        for i in 0..40 {
+            messages.push(ChatMessage::user(format!("user {i} {}", "x".repeat(200))));
+            messages.push(ChatMessage::assistant(format!(
+                "answer {i} {}",
+                "y".repeat(200)
+            )));
+        }
+        messages.push(ChatMessage::user("najnowsze pytanie"));
+        let trimmed = trim_messages(messages, 1024, 256);
+        assert_eq!(trimmed[0].role, "system");
+        assert_eq!(trimmed[0].content, "system rules");
+        assert_eq!(trimmed.last().unwrap().content, "najnowsze pytanie");
+        assert!(trimmed.len() < 82);
+    }
+}

@@ -8,9 +8,11 @@ use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
-use axum::response::{Html, IntoResponse};
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{Html, IntoResponse, Response};
 use axum::Json;
 use base64::Engine;
+use futures_util::StreamExt;
 use komaros_ai::types::{ChatMessage, ChatRequest, SamplingParams};
 use komaros_core::permissions::AccessLevel;
 use komaros_core::KomarError;
@@ -21,6 +23,7 @@ use komaros_sys::server_power::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use super::chat::{engine_loading_reason, ensure_system_prompt, fit_messages_to_context};
 use crate::auth::Principal;
 use crate::error::{ApiError, ApiResult, SharedState};
 
@@ -61,7 +64,7 @@ fn cpu_engine_state() -> Value {
             json!({
                 "engine": "cpu",
                 "acceleration": "cpu",
-                "model": "qwen3-0.6b-instruct",
+                "model": "qwen2.5-1.5b-instruct",
                 "threads": 4
             })
         })
@@ -94,7 +97,7 @@ async fn chat_for(
     principal: &Principal,
     backend_id: &str,
     body: V1ChatRequest,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<Response> {
     principal.require(AccessLevel::User, "chat")?;
     if body.messages.is_empty() {
         return Err(ApiError(KomarError::BadRequest(
@@ -120,7 +123,7 @@ async fn chat_for(
                 "no model selected; pass model or set ai.default_model".into(),
             ))
         })?;
-    let messages = body
+    let mut messages: Vec<ChatMessage> = body
         .messages
         .into_iter()
         .map(|m| match m.role.as_str() {
@@ -129,22 +132,30 @@ async fn chat_for(
             _ => ChatMessage::user(m.content),
         })
         .collect();
-    let mut request = ChatRequest::new(state.registry.strip_prefix(&model), messages);
+    ensure_system_prompt(&mut messages);
+    let max_tokens = body
+        .max_tokens
+        .unwrap_or(config.ai.max_tokens)
+        .min(config.ai.max_tokens.max(1));
+    if let Some(reason) = engine_loading_reason(backend_id) {
+        return Err(ApiError(KomarError::Unavailable(reason)));
+    }
+    let backend_model = state.registry.strip_prefix(&model);
+    let messages = fit_messages_to_context(
+        backend.as_ref(),
+        &backend_model,
+        messages,
+        config.ai.context_tokens,
+        max_tokens,
+    )
+    .await
+    .map_err(|e| ApiError(KomarError::BadRequest(e)))?;
+    let mut request = ChatRequest::new(backend_model, messages);
     request.sampling = SamplingParams {
         temperature: body.temperature.unwrap_or(config.ai.temperature),
-        max_tokens: body
-            .max_tokens
-            .unwrap_or(config.ai.max_tokens)
-            .min(config.ai.max_tokens.max(1)),
+        max_tokens,
         ..SamplingParams::default()
     };
-    if body.stream == Some(true) {
-        // Streaming is served by /v1/chat/completions (SSE). Keep this
-        // endpoint's JSON contract predictable instead of pretending to stream.
-        tracing::debug!("api/v1 chat stream requested; returning a single JSON response");
-    }
-    let started = std::time::Instant::now();
-    let response = backend.generate(request).await.map_err(ApiError)?;
     let engine = if backend_id == "gpu" {
         gpu_engine_state()
     } else {
@@ -157,7 +168,91 @@ async fn chat_for(
             "unverified"
         } else {
             "cpu"
-        });
+        })
+        .to_string();
+
+    if body.stream == Some(true) {
+        let backend_name = backend_id.to_string();
+        let model_name = model.clone();
+        let mut stream = backend.stream(request).await.map_err(ApiError)?;
+        let out = async_stream::stream! {
+            let mut emitted_content = false;
+            let mut had_error = false;
+            while let Some(item) = stream.next().await {
+                match item {
+                    Ok(chunk) => {
+                        if !chunk.delta.is_empty() || chunk.done {
+                            if !chunk.delta.is_empty() {
+                                emitted_content = true;
+                            }
+                            let delta = if chunk.delta.is_empty() {
+                                json!({})
+                            } else {
+                                json!({"content": chunk.delta})
+                            };
+                            let finish_reason = if chunk.done {
+                                chunk.finish_reason.clone().map(Value::String).unwrap_or(Value::Null)
+                            } else {
+                                Value::Null
+                            };
+                            let value = json!({
+                                "object": "chat.completion.chunk",
+                                "backend": backend_name.clone(),
+                                "model": model_name.clone(),
+                                "acceleration": acceleration.clone(),
+                                "engine": engine.clone(),
+                                "choices": [{
+                                    "index": 0,
+                                    "delta": delta,
+                                    "finish_reason": finish_reason
+                                }]
+                            });
+                            yield Ok::<_, std::convert::Infallible>(
+                                Event::default().data(value.to_string())
+                            );
+                        }
+                        if chunk.done {
+                            break;
+                        }
+                    }
+                    Err(e) => {
+                        had_error = true;
+                        let value = json!({
+                            "error": {
+                                "message": e.to_string(),
+                                "type": "backend",
+                                "code": "backend_error"
+                            }
+                        });
+                        yield Ok(Event::default().data(value.to_string()));
+                        break;
+                    }
+                }
+            }
+            if !emitted_content && !had_error {
+                let value = json!({
+                    "error": {
+                        "message": "model returned an empty response; spróbuj ponownie",
+                        "type": "backend",
+                        "code": "empty_response"
+                    }
+                });
+                yield Ok(Event::default().data(value.to_string()));
+            }
+            yield Ok(Event::default().data("[DONE]"));
+        };
+        return Ok(Sse::new(out)
+            .keep_alive(KeepAlive::default())
+            .into_response());
+    }
+
+    let started = std::time::Instant::now();
+    let response = backend.generate(request).await.map_err(ApiError)?;
+    if response.content.trim().is_empty() {
+        return Err(ApiError(KomarError::Backend(
+            "model returned an empty response; spróbuj ponownie".into(),
+        )));
+    }
     Ok(Json(json!({
         "object": "chat.completion",
         "backend": backend_id,
@@ -172,7 +267,8 @@ async fn chat_for(
         "usage": response.usage,
         "latency_ms": started.elapsed().as_millis(),
         "timestamp": chrono::Utc::now().to_rfc3339(),
-    })))
+    }))
+    .into_response())
 }
 
 /// POST /api/v1/chat/gpu
@@ -180,7 +276,7 @@ pub async fn chat_gpu(
     State(state): State<SharedState>,
     principal: Principal,
     Json(body): Json<V1ChatRequest>,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<Response> {
     chat_for(&state, &principal, "gpu", body).await
 }
 
@@ -189,7 +285,7 @@ pub async fn chat_cpu(
     State(state): State<SharedState>,
     principal: Principal,
     Json(body): Json<V1ChatRequest>,
-) -> ApiResult<Json<Value>> {
+) -> ApiResult<Response> {
     chat_for(&state, &principal, "cpu", body).await
 }
 
@@ -556,13 +652,13 @@ fn agent_status(backend: &str) -> Value {
         gpu_engine_state()
             .get("model")
             .and_then(Value::as_str)
-            .unwrap_or("qwen3-0.6b-instruct")
+            .unwrap_or("qwen2.5-1.5b-instruct")
             .to_string()
     } else {
         cpu_engine_state()
             .get("model")
             .and_then(Value::as_str)
-            .unwrap_or("qwen3-0.6b-instruct")
+            .unwrap_or("qwen2.5-1.5b-instruct")
             .to_string()
     };
     json!({
@@ -918,7 +1014,7 @@ Autoryzacja: nagłówek <code>Authorization: Bearer &lt;token&gt;</code>. Token 
 <code>POST /api/tokens</code> po zalogowaniu lub w raporcie pierwszego uruchomienia.</p>
 <table><thead><tr><th>Metoda</th><th>Ścieżka</th><th>Opis</th></tr></thead><tbody>
 <tr><td>POST</td><td>/api/v1/chat/gpu</td><td>GPU Chat (Vulkan gdy potwierdzony, inaczej uczciwy fallback CPU)</td></tr>
-<tr><td>POST</td><td>/api/v1/chat/cpu</td><td>CPU Chat (Qwen3-0.6B, osobny endpoint)</td></tr>
+<tr><td>POST</td><td>/api/v1/chat/cpu</td><td>CPU Chat (Qwen2.5-1.5B-Instruct, strumieniowanie SSE, osobny endpoint)</td></tr>
 <tr><td>POST</td><td>/api/v1/images/analyze</td><td>Analiza obrazu / OCR</td></tr>
 <tr><td>POST</td><td>/api/v1/images/generate</td><td>UNSUPPORTED_CAPABILITY na tym sprzęcie</td></tr>
 <tr><td>GET</td><td>/api/v1/system/*</td><td>System, CPU, RAM, GPU, temperatury, storage, sieć</td></tr>

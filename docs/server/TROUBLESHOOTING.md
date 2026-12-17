@@ -11,12 +11,22 @@
 ## CPU Chat unavailable
 
 - `systemctl status komaros-ai-cpu`; `journalctl -u komaros-ai-cpu -n 200`.
-- Check the model file and checksum in `/opt/komaros/models/` or
-  `/var/lib/komaros/models/`.
-- `curl http://127.0.0.1:8082/v1/models` must list `qwen3-0.6b-instruct`.
-- If the model file is missing, the engine downloads it and verifies SHA-256;
-  without internet use the ISO model or copy it manually. `allow_mock` is off
-  by design: a missing model returns an error, not fake answers.
+- Check the model file and checksum in `/var/lib/komaros/models/` (primary
+  Qwen3-1.7B) or `/opt/komaros/models/` (bundled 0.6B fallback).
+- `curl http://127.0.0.1:8082/v1/models` must list `qwen3-1.7b-instruct`
+  (or `qwen3-0.6b-instruct` if the fallback was selected).
+- On first start after 0.3.6 the engine downloads and SHA-256-verifies the
+  1.7B model into `/var/lib/komaros/models/`; chat endpoints return HTTP 503
+  with `downloading model ...` until it is ready. Without internet the bundled
+  0.6B model is used as an offline fallback. `allow_mock` is off by design: a
+  missing model returns an error, not fake answers.
+- `journalctl -u komaros-ai-cpu -n 100` shows download progress/fallback
+  messages; `/run/komaros/ai-cpu-state.json` holds the active model and
+  acceleration.
+- The service user needs write access to `/var/lib/komaros/models` and the
+  unit must include `ReadWritePaths=/var/lib/komaros/models` (shipped in
+  0.3.6). `sudo rasctl ...` is not needed; `systemctl restart komaros-ai-cpu`
+  resumes interrupted downloads.
 
 ## GPU Chat reports CPU fallback
 
@@ -69,6 +79,14 @@ fields are listed in `unavailable` and the panel shows `n/a`.
 - Run `komaros drivers` and `vulkaninfo --summary`. The panel shows real names
   (`Intel HD Graphics 5500`, `AMD Radeon R5 M330`); `llvmpipe` means software
   Vulkan and correctly remains `cpu_fallback`.
+- `/dev/dri/renderD128` and `renderD129` are `root:render 0660`. 0.3.6 adds
+  `komaros` and sudo administrators to the `render` group and sets
+  `SupplementaryGroups=video render` on the AI/API/monitor units. After the
+  update, existing admin shells need a new login (or `newgrp render`) before
+  `vulkaninfo` works as that user; the systemd services already have the group.
+- Check access with `ls -l /dev/dri/renderD*` and
+  `sudo -u komaros head -c 0 /dev/dri/renderD128` (must not say permission
+  denied); `journalctl -u komaros-ai-gpu` should then show the Vulkan device.
 - The Vulkan engine binary must exist at
   `/opt/komaros/llama-vulkan/llama-server`; check
   `systemctl status komaros-ai-gpu` and `/run/komaros/ai-gpu-state.json`

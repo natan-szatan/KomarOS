@@ -129,6 +129,10 @@ fn body_for(request: &ChatRequest, stream: bool) -> Value {
         "top_p": s.top_p,
         "max_tokens": s.max_tokens,
         "stream": stream,
+        "repeat_penalty": s.repeat_penalty,
+        "repeat_last_n": s.repeat_last_n,
+        "presence_penalty": s.presence_penalty,
+        "frequency_penalty": s.frequency_penalty,
     });
     if !s.stop.is_empty() {
         body["stop"] = json!(s.stop);
@@ -294,6 +298,41 @@ impl AiBackend for OpenAiBackend {
             models = self.fixed_models.clone();
         }
         Ok(models)
+    }
+
+    async fn tokenize_text(&self, _model: &str, text: &str) -> Option<u32> {
+        let resp = self
+            .request(reqwest::Method::POST, "/tokenize")
+            .timeout(std::time::Duration::from_secs(5))
+            .json(&json!({"content": text}))
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let value: Value = resp.json().await.ok()?;
+        value
+            .get("tokens")
+            .and_then(|tokens| tokens.as_array())
+            .map(|tokens| tokens.len() as u32)
+    }
+
+    async fn count_prompt_tokens(&self, _model: &str, messages: &[ChatMessage]) -> Option<u32> {
+        let wire: Vec<Value> = messages.iter().map(message_to_openai).collect();
+        let resp = self
+            .request(reqwest::Method::POST, "/apply-template")
+            .timeout(std::time::Duration::from_secs(5))
+            .json(&json!({"messages": wire}))
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let value: Value = resp.json().await.ok()?;
+        let prompt = value.get("prompt").and_then(|p| p.as_str())?;
+        self.tokenize_text(_model, prompt).await
     }
 
     async fn load(&self, _model: &str) -> Result<()> {
@@ -560,5 +599,15 @@ mod tests {
         assert_eq!(body["stream"], true);
         assert_eq!(body["messages"][0]["content"][1]["type"], "image_url");
         assert_eq!(body["tools"][0]["function"]["name"], "read_file");
+    }
+
+    #[test]
+    fn openai_body_forwards_repetition_penalties() {
+        let req = ChatRequest::new("m", vec![ChatMessage::user("hej")]);
+        let body = body_for(&req, false);
+        assert_eq!(body["repeat_penalty"], req.sampling.repeat_penalty);
+        assert_eq!(body["repeat_last_n"], req.sampling.repeat_last_n);
+        assert_eq!(body["presence_penalty"], req.sampling.presence_penalty);
+        assert_eq!(body["frequency_penalty"], req.sampling.frequency_penalty);
     }
 }

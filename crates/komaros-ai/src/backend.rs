@@ -3,7 +3,8 @@ use futures_util::stream::BoxStream;
 use komaros_core::error::Result;
 
 use crate::types::{
-    BackendKind, BackendStatus, ChatRequest, ChatResponse, ModelInfo, PullProgress, StreamChunk,
+    BackendKind, BackendStatus, ChatMessage, ChatRequest, ChatResponse, ModelInfo, PullProgress,
+    StreamChunk,
 };
 
 /// The contract every inference backend implements. Optional capabilities
@@ -38,6 +39,19 @@ pub trait AiBackend: Send + Sync {
             "backend {} has no embedding endpoint",
             self.id()
         )))
+    }
+
+    /// Count tokens with the model's real tokenizer when the backend exposes
+    /// one (llama.cpp `/tokenize`). `None` means the caller must use an
+    /// estimate instead of pretending to know the exact count.
+    async fn tokenize_text(&self, _model: &str, _text: &str) -> Option<u32> {
+        None
+    }
+
+    /// Count the exact rendered chat prompt using the backend's chat template
+    /// (llama.cpp `/apply-template` + `/tokenize`).
+    async fn count_prompt_tokens(&self, _model: &str, _messages: &[ChatMessage]) -> Option<u32> {
+        None
     }
 
     /// Pull a model from the backend's own registry. Only Ollama implements it.

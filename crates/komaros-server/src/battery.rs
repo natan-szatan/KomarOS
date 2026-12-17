@@ -446,8 +446,8 @@ pub async fn run_agent_worker(backend: &str) -> Result<(), KomarError> {
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(format!("{backend}.json"));
     let model = match backend {
-        "gpu" => "qwen3-0.6b-instruct",
-        _ => "qwen3-0.6b-instruct",
+        "gpu" => "qwen2.5-1.5b-instruct",
+        _ => "qwen2.5-1.5b-instruct",
     };
     tracing::info!(backend, "agent worker starting");
     let mut started = std::time::Instant::now();

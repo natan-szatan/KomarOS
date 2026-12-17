@@ -12,15 +12,15 @@ Environment=KOMAROS_RUN_DIR=/run/komaros
 ExecStart=/usr/lib/komaros/ai-engine.sh cpu
 Restart=on-failure
 RestartSec=5
-TimeoutStartSec=300
-MemoryMax=1800M
+TimeoutStartSec=1200
+MemoryMax=3072M
 CPUQuota=300%
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 ReadOnlyPaths=/opt/komaros
-ReadWritePaths=/run/komaros
+ReadWritePaths=/run/komaros /var/lib/komaros/models
 LimitNOFILE=4096
 
 [Install]

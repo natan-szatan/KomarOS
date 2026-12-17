@@ -57,6 +57,11 @@ available.
 
 ## Limits
 
-`MemoryMax=2500M`, `CPUQuota=200%`. Battery policy stops the GPU service at the
-critical bands (see `BATTERY.md`). Image generation is not promised on this
-hardware; `POST /api/v1/images/generate` returns `UNSUPPORTED_CAPABILITY`.
+`MemoryMax=3072M`, `CPUQuota=200%`, `SupplementaryGroups=video render`. The
+service user `komaros` and sudo administrators are added to the `render` group
+by the 0.3.6 package/finalize scripts so `/dev/dri/renderD128/129`
+(`root:render 0660`) are readable for hardware Vulkan. Existing admin shells
+need a new login (or `newgrp render`) after the upgrade; systemd services get
+the group immediately. Battery policy stops the GPU service at the critical
+bands (see `BATTERY.md`). Image generation is not promised on this hardware;
+`POST /api/v1/images/generate` returns `UNSUPPORTED_CAPABILITY`.
