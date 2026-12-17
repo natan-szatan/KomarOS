@@ -66,3 +66,8 @@ fields are listed in `unavailable` and the panel shows `n/a`.
   Calamares session log under `/root/.cache/calamares/`. Add `calamares --debug`
   is already used by the live installer session.
 - UEFI: check `/sys/firmware/efi`; BIOS: GRUB is installed to the disk MBR.
+- If `grub-install` returns exit code 1, inspect the Calamares session log for
+  the first error line. Server 0.3.3+ ships `/etc/calamares/modules/mount.conf`,
+  which mounts `/proc`, `/sys`, `/dev`, `/run`, `/dev/pts` and `efivarfs` in the
+  target chroot. Without those mounts `grub-install` reports
+  `cannot find a device for /boot/efi (is /dev mounted?)`.

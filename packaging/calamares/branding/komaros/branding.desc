@@ -10,9 +10,9 @@ navigation: widget
 strings:
     productName:         KomarOS
     shortProductName:    KomarOS
-    version:             0.3.2
+    version:             0.3.3
     shortVersion:        0.3
-    versionedName:       KomarOS 0.3.2
+    versionedName:       KomarOS 0.3.3
     shortVersionedName:  KomarOS 0.3
     bootloaderEntryName: KomarOS
     productUrl:          https://komaros.local

@@ -41,6 +41,12 @@ required=(
   /etc/komaros/ai-gpu.toml
   /etc/komaros/battery.toml
   /etc/calamares/settings.conf
+  /etc/calamares/modules/mount.conf
+  /etc/calamares/modules/fstab.conf
+  /etc/calamares/modules/machineid.conf
+  /etc/calamares/modules/grubcfg.conf
+  /etc/calamares/modules/initramfs.conf
+  /etc/calamares/modules/umount.conf
   /etc/calamares/branding/komaros/branding.desc
   /usr/lib/komaros/ai-engine.sh
   /usr/lib/komaros/display.py
@@ -85,6 +91,19 @@ if grep -q 'usr/lib/grub/i386-pc/.*\.mod$' "$WORK/files.txt"; then
     ok "GRUB i386-pc modules present for BIOS installs"
 else
     fail "GRUB i386-pc modules missing: Calamares BIOS grub-install would fail"
+fi
+if unsquashfs -cat "$WORK/filesystem.squashfs" etc/calamares/modules/mount.conf > "$WORK/mount.conf" 2>/dev/null; then
+    for needle in 'extraMounts:' 'mountPoint: /proc' 'mountPoint: /sys' \
+        'mountPoint: /dev' 'mountPoint: /run' 'mountPoint: /run/udev' \
+        'mountPoint: /dev/pts' 'mountPoint: /sys/firmware/efi/efivars' 'fs: efivarfs'; do
+        if grep -qF -- "$needle" "$WORK/mount.conf"; then
+            ok "mount.conf $needle"
+        else
+            fail "Calamares mount.conf missing '$needle' (target chroot would lack virtual filesystems and grub-install would fail)"
+        fi
+    done
+else
+    fail "cannot read etc/calamares/modules/mount.conf from squashfs"
 fi
 # Desktop environments must not be in Server Edition.
 if grep -Eq 'squashfs-root/usr/bin/(xfce4-session|gnome-shell|startkde)$' "$WORK/files.txt"; then
