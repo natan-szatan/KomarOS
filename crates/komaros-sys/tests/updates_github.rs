@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use komaros_sys::updates::{
-    channel_accepts, check, check_github, release_version, select_release, verify_ed25519,
-    GhRelease, UpdateFeed,
+    channel_accepts, check, check_github, check_github_prefixed, release_version, select_release,
+    select_release_for, verify_ed25519, GhRelease, UpdateFeed,
 };
 use ring::signature::KeyPair;
 
@@ -112,6 +112,68 @@ fn version_and_channel_selection() {
         &release("v0.3.0-rc1", true, false)
     ));
     assert!(channel_accepts("beta", &release("v0.3.0-rc1", true, false)));
+}
+
+#[test]
+fn server_release_tags_are_selected_with_prefix() {
+    assert_eq!(release_version("server-v0.3.4"), "0.3.4");
+    assert_eq!(release_version("server-0.3.4"), "0.3.4");
+    let releases = vec![
+        release("v0.9.0", false, false),
+        release("server-v0.3.3", true, false),
+        release("server-v0.3.4", true, false),
+    ];
+    assert_eq!(
+        select_release_for(&releases, "beta", "server-v")
+            .unwrap()
+            .tag_name,
+        "server-v0.3.4"
+    );
+    assert_eq!(
+        select_release(&releases, "beta").unwrap().tag_name,
+        "v0.9.0"
+    );
+}
+
+#[test]
+fn github_check_accepts_server_tag_with_manifest_version() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let (pair, public) = keypair();
+    let (listener, base) = listener_and_base();
+    let manifest = format!(
+        r#"{{"version":"0.3.4","channel":"beta","notes":"server","url":"{base}/komaros_0.3.4_amd64.deb","sha256":"{}"}}"#,
+        "c".repeat(64)
+    );
+    let signature = B64.encode(pair.sign(manifest.as_bytes()).as_ref());
+    let releases = format!(
+        r#"[{{"tag_name":"server-v0.3.4","name":"server-v0.3.4","draft":false,"prerelease":true,"body":"notes","assets":[{{"name":"update-manifest.json","browser_download_url":"{base}/manifest.json"}},{{"name":"update-manifest.json.sig","browser_download_url":"{base}/manifest.json.sig"}}]}}]"#
+    );
+    let manifest_for_server = manifest.clone();
+    let signature_for_server = signature.clone();
+    let releases_for_server = releases.clone();
+    let handle = serve(
+        listener,
+        move |path| {
+            if path.starts_with("/repos/") {
+                (200, releases_for_server.as_bytes().to_vec())
+            } else if path.ends_with(".sig") {
+                (200, signature_for_server.as_bytes().to_vec())
+            } else {
+                (200, manifest_for_server.as_bytes().to_vec())
+            }
+        },
+        3,
+    );
+    std::env::set_var("KOMAROS_GITHUB_API", &base);
+    let check = check_github_prefixed(
+        "0.3.3", "owner", "KomarOS", "beta", &public, None, "server-v",
+    )
+    .unwrap();
+    std::env::remove_var("KOMAROS_GITHUB_API");
+    let _ = handle.join();
+    assert!(check.info.available);
+    assert_eq!(check.info.latest, "0.3.4");
+    assert!(check.signed);
 }
 
 #[test]

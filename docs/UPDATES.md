@@ -53,7 +53,12 @@ Channels:
 | `nightly` | pre-release/nightly tags |
 
 Live media uses `beta` while releases are still marked as pre-releases; an
-installed system defaults to `stable`.
+installed system defaults to `stable`. Server Edition sets
+`updates.tag_prefix = "server-v"` (inferred automatically for older
+`/etc/komaros/server.toml` files) so only Server releases such as
+`server-v0.3.4` are considered; desktop `v*` releases are ignored. The Server
+release workflow signs `update-manifest.json` and publishes it with
+`update-manifest.json.sig`, the `komaros_<version>_amd64.deb` and the ISO.
 
 ## Signature
 
@@ -82,19 +87,26 @@ as `UPDATE_SIGNING_KEY` (PEM content) and delete it from disk afterwards.
 
 ```bash
 komaros update --check      # query the source and write update-status.json
+komaros update --install    # check + download + verify + install (root)
 komaros update --download   # download and verify SHA-256
 komaros update --apply      # install (root), health check, rollback on failure
 komaros update --rollback   # restore the binaries saved before the last update
 ```
 
-`--apply` performs:
+On Server Edition `sudo komaros update --install` works without extra
+environment variables (it detects the enabled `komaros-api.service`, uses
+`/etc/komaros/server.toml` and `/var/lib/komaros`). `--apply` performs:
 
 1. re-verify the artifact SHA-256,
 2. copy `/usr/bin/komarosd` and `/usr/bin/komaros` to
    `/var/lib/komaros/backups/update-<timestamp>/`,
-3. `apt-get install -y --allow-downgrades <deb>`,
-4. `systemctl restart komaros.service`,
-5. poll `http://127.0.0.1:8080/healthz` for 30 seconds,
+3. `DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades <deb>`,
+4. restart `komaros.service` on desktop, or on Server Edition restart
+   `komaros-api`, both AI engines, both agents, battery manager and hardware
+   monitor (the tty1 display unit is left alone so an update from a tty1 login
+   shell does not kill that shell),
+5. poll `http://127.0.0.1:8080/healthz` (on Server also require the new
+   `version` field) for up to 60 seconds,
 6. restore the saved binaries and restart again if the health check fails.
 
 `komaros update --rollback` restores the newest backup and repeats the health
@@ -110,8 +122,10 @@ signature, checksum, version and health check are mandatory.
 
 The daemon exposes the persisted state at `GET /api/system/updates` (current
 version, latest version, channel, notes, whether the signature was verified) and
-accepts `POST /api/system/updates/check`. Installation is intentionally a CLI
-action with `sudo`: the panel never installs packages by itself.
+accepts `POST /api/system/updates/check`. The Server tty1 panel displays the
+persisted update status and reminds the administrator to run
+`sudo komaros update --install`. Installation is intentionally a CLI action
+with `sudo`: the panel/API never install packages by itself.
 
 ## Failure handling
 
@@ -124,7 +138,9 @@ action with `sudo`: the panel never installs packages by itself.
 
 ## What the updater cannot do
 
-- It cannot update the kernel, GRUB or other OS packages.
+- It cannot update the kernel, GRUB or other Debian OS packages (Server updates
+  install the signed `komaros` package; the package postinst refreshes the
+  GRUB command line on affected older installs).
 - It does not restart the machine.
 - It does not bypass a missing public key.
 - It does not install a package whose manifest version differs from the release

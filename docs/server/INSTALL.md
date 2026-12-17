@@ -51,6 +51,28 @@ journalctl -u komaros-api -u komaros-ai-cpu -u komaros-ai-gpu -n 100
 The API listens on `0.0.0.0:8080`. Keep it on the LAN; do not forward port 8080
 to the Internet. Use SSH or an optional Tailscale setup for remote access.
 
+## Console, drivers and updates
+
+- The physical screen shows the status panel on tty1. Press `q` or Ctrl+C to
+  close it and log in on tty1; logging out returns to the panel. `Ctrl+Alt+F2`
+  opens the emergency text console (`getty@tty2`). First-boot audit logs go to
+  `journalctl -u komaros-firstboot-server`, not the console.
+- Check GPUs and drivers with `komaros drivers`; install missing bundled
+  Debian firmware/Vulkan packages with `sudo komaros drivers --install`.
+- Update the installed Server in place (signed manifest + SHA-256 + health
+  check + rollback):
+
+```bash
+sudo komaros update --install
+sudo komaros update --rollback   # only if an update fails its health check
+```
+
+The update service auto-detects the Server configuration and data directory;
+`komaros` also works with explicit `KOMAROS_CONFIG=/etc/komaros/server.toml`.
+After installation, future Server releases are published with
+`update-manifest.json` and its Ed25519 signature and do not require burning a
+new ISO.
+
 ## Manual package install (existing Debian 13)
 
 ```bash

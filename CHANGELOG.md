@@ -4,6 +4,61 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.3.4] - 2026-12-17
+
+### Fixed
+
+- **Clean boot console and working TTY login:** `komaros-firstboot-server`
+  logs only to the journal (no longer floods tty1), and the installed GRUB
+  command line uses `quiet loglevel=3` so harmless Lenovo ACPI BIOS errors are
+  not printed on the console (still available in the journal). The tty1 status
+  panel now runs under `/usr/lib/komaros/tty1.sh`: pressing `q` or Ctrl+C
+  closes it and starts a normal login prompt on tty1; logging out returns to
+  the panel. `getty@tty2` is enabled as an emergency console (`Ctrl+Alt+F2`)
+  and the panel footer shows the shortcuts.
+- **GPU detection fixed:** `lspci -mm` parsing used the vendor field as the
+  GPU name, so the panel showed only "Intel Corporation" and "Advanced Micro
+  Devices" with 0 MB. It now shows real devices such as "Intel HD Graphics
+  5500" and "AMD Radeon R5 M330", their kernel driver and available VRAM, and
+  only claims Vulkan when a hardware Vulkan device actually matches (llvmpipe
+  is ignored).
+- **Vulkan GPU engine binary bundled:** the pinned `llama.cpp` Vulkan server
+  (`b13171`, SHA-256 checked) is shipped at
+  `/opt/komaros/llama-vulkan/llama-server`; `komaros-ai-gpu` now selects
+  Vulkan on machines with a real GPU (e.g. Intel HD 5500) instead of always
+  falling back to CPU. If no usable Vulkan device is present it still reports
+  `cpu_fallback` honestly and the panel shows the reason.
+- **GPU drivers/firmware bundled and installable:** the Server ISO now includes
+  `firmware-intel-graphics` and `firmware-misc-nonfree` in addition to
+  `firmware-amd-graphics`, WiFi/Ethernet firmware, `mesa-vulkan-drivers`,
+  `vulkan-tools`, `libvulkan1` and `clinfo`. New `komaros drivers` command
+  shows detected GPUs, kernel drivers, backends and firmware package status;
+  `sudo komaros drivers --install` installs the Debian Intel/AMD Vulkan and
+  firmware packages (offline-first, apt update only if a package is missing).
+- **Server Edition self-update works:** the release workflow now publishes a
+  signed `update-manifest.json` and `.sig` (Ed25519) next to the Server .deb
+  and ISO; Server config uses `tag_prefix = "server-v"` so desktop releases
+  are ignored. New `sudo komaros update --install` performs check, download,
+  signature/checksum verification and installation in one step; on Server it
+  restarts `komaros-api`, both AI engines and supporting services, verifies the
+  new version from `/healthz`, and supports `sudo komaros update --rollback`.
+  `sudo komaros update` now auto-detects the Server configuration/data
+  directory without extra environment variables. The panel displays update
+  availability. Future Server releases can be installed without reinstalling
+  the ISO.
+
+### Changed
+
+- Build workflow fetches the CPU and Vulkan llama.cpp servers before building
+  packages, installs `/opt/komaros/llama-vulkan` in the `komaros` package,
+  writes `/usr/share/komaros/VERSION` from the package version, and removes
+  build-time `.deb`/installer staging from the live squashfs to stay strictly
+  below the 2 GiB GitHub asset limit.
+- Server package post-install updates older installations' GRUB command line
+  (`quiet loglevel=3`) and enables `getty@tty2`.
+- GPU driver plans now use Debian 13 package names and work offline when the
+  bundled packages are already installed.
+
 ## [0.3.3] - 2026-12-17
 
 ### Fixed

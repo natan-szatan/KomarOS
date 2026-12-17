@@ -82,12 +82,13 @@ jobs:
             https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/debian-archive-keyring_2025.1_all.deb
           sudo dpkg -i /tmp/live-build.deb /tmp/keyring.deb || sudo apt-get -f install -y
           lb --version
-      - name: Build server packages
-        run: packaging/debian/build-deb.sh --no-appimage
       - name: Fetch model and llama.cpp
         run: |
           packaging/model/fetch-gguf.sh
           packaging/model/build-llama.sh
+          packaging/model/build-llama-vulkan.sh
+      - name: Build server packages
+        run: packaging/debian/build-deb.sh --no-appimage
       - name: Build Server ISO
         run: |
           sudo env MODEL_DIR="$PWD/dist/model" DEB_DIR="$PWD/dist/linux" \
@@ -122,6 +123,31 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Sign update manifest
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -e
+          if [ -z "${UPDATE_SIGNING_KEY}" ]; then
+            echo "UPDATE_SIGNING_KEY is not configured" >&2
+            exit 1
+          fi
+          python3 -m pip install --quiet cryptography
+          umask 077
+          printf '%s' "$UPDATE_SIGNING_KEY" > "$RUNNER_TEMP/update-key.pem"
+          mkdir -p dist/release
+          cp dist/iso-server/* dist/release/ 2>/dev/null || true
+          cp dist/iso-server/KomarOS-Server-x86_64.iso dist/release/ 2>/dev/null || find dist -name 'KomarOS-Server-x86_64.iso' -exec cp {} dist/release/ \;
+          cp dist/linux/*.deb dist/release/ 2>/dev/null || find dist -name '*.deb' -exec cp {} dist/release/ \;
+          VERSION="${GITHUB_REF_NAME#server-v}"
+          DEB=$(ls dist/release/komaros_${VERSION}_amd64.deb)
+          ISO=$(ls dist/release/KomarOS-Server-x86_64.iso)
+          python3 scripts/release/update-sign.py manifest \
+            --version "$VERSION" --channel beta --deb "$DEB" --iso "$ISO" \
+            --key "$RUNNER_TEMP/update-key.pem" \
+            --out dist/release --notes-file CHANGELOG.md \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          rm -f "$RUNNER_TEMP/update-key.pem"
       - name: Create draft pre-release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -131,7 +157,7 @@ jobs:
           cp dist/iso-server/* dist/release/ 2>/dev/null || true
           cp dist/iso-server/KomarOS-Server-x86_64.iso dist/release/ 2>/dev/null || find dist -name 'KomarOS-Server-x86_64.iso' -exec cp {} dist/release/ \;
           cp dist/linux/*.deb dist/release/ 2>/dev/null || find dist -name '*.deb' -exec cp {} dist/release/ \;
-          ( cd dist/release && sha256sum ./* > SHA256SUMS && cat SHA256SUMS )
+          ( cd dist/release && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort | xargs -r sha256sum > SHA256SUMS && cat SHA256SUMS )
           gh release create "$GITHUB_REF_NAME" dist/release/* \
             --title "KomarOS Server $GITHUB_REF_NAME" \
             --notes-file CHANGELOG.md \

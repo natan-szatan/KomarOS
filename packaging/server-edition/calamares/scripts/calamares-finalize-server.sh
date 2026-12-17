@@ -79,7 +79,7 @@ chmod 0644 /etc/nftables.conf
 log "configuring GRUB for headless server"
 if [ -f /etc/default/grub ]; then
     sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/' /etc/default/grub 2>/dev/null || true
-    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet"/' /etc/default/grub 2>/dev/null || true
+    sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3"/' /etc/default/grub 2>/dev/null || true
 fi
 
 log "enabling KomarOS Server services"
@@ -96,6 +96,7 @@ for unit in \
     komaros-code-runner.service \
     komaros-tools.service \
     komaros-firstboot-server.service \
+    getty@tty2.service \
     NetworkManager.service \
     ssh.service; do
     systemctl unmask "$unit" >/dev/null 2>&1 || true

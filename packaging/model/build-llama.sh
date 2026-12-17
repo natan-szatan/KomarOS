@@ -40,6 +40,9 @@ SRC="$(find "$WORK" -maxdepth 2 -type f -name llama-server -printf '%h\n' | head
 rm -rf "$DEST"
 mkdir -p "$DEST"
 cp -a "$SRC"/. "$DEST"/
+# Keep only llama-server and its shared libraries; CLI/benchmark binaries are
+# not used by KomarOS and only inflate the ISO.
+find "$DEST" -maxdepth 1 -type f -perm /111 ! -name 'llama-server' ! -name '*.so*' -delete
 # Keep the flat path used by the package and ISO staging scripts.
 install -m 0755 "$DEST/llama-server" "$OUT/llama-server"
 echo "llama-server ready: $OUT/llama-server (libraries in $DEST)"

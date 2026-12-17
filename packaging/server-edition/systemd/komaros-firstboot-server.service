@@ -12,8 +12,8 @@ Environment=KOMAROS_CONFIG=/etc/komaros/server.toml
 Environment=KOMAROS_RUN_DIR=/run/komaros
 ExecStart=/usr/lib/komaros/firstboot-server.sh
 TimeoutStartSec=600
-StandardOutput=journal+console
-StandardError=journal+console
+StandardOutput=journal
+StandardError=journal
 RemainAfterExit=yes
 
 [Install]

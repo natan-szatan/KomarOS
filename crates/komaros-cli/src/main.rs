@@ -2,6 +2,8 @@ use std::collections::HashMap;
 
 use komaros_core::config::Config;
 use komaros_core::paths::AppPaths;
+use komaros_core::resources::GpuVendor;
+use komaros_sys::driver;
 use serde_json::Value;
 
 mod firstboot;
@@ -683,6 +685,7 @@ async fn run(paths: AppPaths) -> Result<(), String> {
             let rollback = opts.switch("rollback");
             let apply = opts.switch("apply");
             let download = opts.switch("download");
+            let install = opts.switch("install");
             let paths = paths.clone();
             // The update implementation uses reqwest's blocking client. Calling
             // it directly from the async main runtime panics when the client's
@@ -690,6 +693,8 @@ async fn run(paths: AppPaths) -> Result<(), String> {
             tokio::task::spawn_blocking(move || {
                 if rollback {
                     update_cmd::rollback(&paths)
+                } else if install {
+                    update_cmd::install(&paths)
                 } else if apply {
                     update_cmd::apply(&paths)
                 } else if download {
@@ -1012,6 +1017,142 @@ async fn run(paths: AppPaths) -> Result<(), String> {
             print_json(&data);
             Ok(())
         }
+        "drivers" => {
+            let detection = komaros_sys::gpu::detect();
+            if opts.switch("json") && !opts.switch("install") {
+                print_json(&serde_json::to_value(&detection).map_err(|e| e.to_string())?);
+                return Ok(());
+            }
+            info(format!(
+                "KomarOS {} GPU drivers and firmware",
+                komaros_core::VERSION
+            ));
+            if detection.gpus.is_empty() {
+                warn("gpu", "no GPU detected by lspci/vulkan");
+            }
+            for gpu in &detection.gpus {
+                info(format!(
+                    "  gpu: {} | vendor: {:?} | kernel driver: {} | VRAM: {} MB | backends: {}{}",
+                    gpu.name,
+                    gpu.vendor,
+                    if gpu.driver_version.is_empty() {
+                        "-"
+                    } else {
+                        &gpu.driver_version
+                    },
+                    gpu.vram_total_mb,
+                    if gpu.compute_backends.is_empty() {
+                        "none".to_string()
+                    } else {
+                        gpu.compute_backends.join(",")
+                    },
+                    gpu.problem
+                        .as_ref()
+                        .map(|p| format!(" | note: {p}"))
+                        .unwrap_or_default()
+                ));
+            }
+            #[cfg(target_os = "linux")]
+            {
+                info("Bundled driver/firmware packages:");
+                for pkg in [
+                    "firmware-amd-graphics",
+                    "firmware-intel-graphics",
+                    "firmware-misc-nonfree",
+                    "firmware-iwlwifi",
+                    "firmware-realtek",
+                    "mesa-vulkan-drivers",
+                    "vulkan-tools",
+                    "libvulkan1",
+                    "clinfo",
+                ] {
+                    let out = komaros_sys::util::run_command(
+                        "dpkg-query",
+                        &["-W", "-f=${Status}", pkg],
+                        std::time::Duration::from_secs(5),
+                    );
+                    let installed = out.success && out.stdout.contains("install ok installed");
+                    if installed {
+                        ok(pkg, "installed");
+                    } else {
+                        warn(pkg, "missing");
+                    }
+                }
+            }
+            let mut vendors: Vec<GpuVendor> = vec![];
+            for gpu in &detection.gpus {
+                if matches!(
+                    gpu.vendor,
+                    GpuVendor::Intel | GpuVendor::Amd | GpuVendor::Nvidia
+                ) && !vendors.contains(&gpu.vendor)
+                {
+                    vendors.push(gpu.vendor);
+                }
+            }
+            if vendors.is_empty() {
+                info("No Intel/AMD/NVIDIA GPU found; nothing to plan.");
+                return Ok(());
+            }
+            if opts.switch("install") {
+                #[cfg(target_os = "linux")]
+                {
+                    let uid = komaros_sys::util::run_command(
+                        "id",
+                        &["-u"],
+                        std::time::Duration::from_secs(5),
+                    );
+                    if uid.stdout.trim() != "0" {
+                        return Err(
+                            "installing drivers requires root: sudo komaros drivers --install"
+                                .into(),
+                        );
+                    }
+                }
+                for vendor in vendors {
+                    let plan = driver::plan(vendor);
+                    info(format!("Plan for {vendor:?}:"));
+                    for step in &plan.steps {
+                        info(format!("  $ {}", step.command));
+                    }
+                    for warning in &plan.warnings {
+                        warn("note", warning);
+                    }
+                    if !plan.automated {
+                        continue;
+                    }
+                    let execution = driver::execute(&plan, &plan.confirmation_token, false);
+                    for result in &execution.steps {
+                        if result.success {
+                            ok(&result.label, "ok");
+                        } else {
+                            fail(
+                                &result.label,
+                                result.output.lines().last().unwrap_or("command failed"),
+                            );
+                        }
+                    }
+                    if !execution.success {
+                        return Err("driver installation failed; see the message above".into());
+                    }
+                }
+                info("Drivers/firmware installed. Reboot if the kernel driver changed.");
+                Ok(())
+            } else {
+                for vendor in vendors {
+                    let plan = driver::plan(vendor);
+                    info(format!(
+                        "Plan for {vendor:?} (apply with: sudo komaros drivers --install):"
+                    ));
+                    for step in &plan.steps {
+                        info(format!("  $ {}", step.command));
+                    }
+                    for warning in &plan.warnings {
+                        warn("note", warning);
+                    }
+                }
+                Ok(())
+            }
+        }
         "power" => {
             let data = Client::new(&paths).get("/v1/system/power").await?;
             info(format!(
@@ -1074,9 +1215,13 @@ COMMANDS
   init                         create the data directory and configuration
   serve                        run the daemon (panel + API on port 8080)
   doctor                       check configuration, database, models, backends, hardware
+  drivers [--install]          show GPU/Vulkan drivers or install bundled firmware/packages (root)
   firstboot [--yes] [--force] [--model PATH] [--backend ID]   post-install setup
   motd                         terminal status block (real service/model state)
   update --check               check the configured update feed locally
+  update --install             check, download, verify and install (root)
+  update --download|--apply    download/verify or apply a staged update (root)
+  update --rollback            restore the previous binaries
   config init-linux [--path]   write the default /etc/komaros configuration
   login [--user U]             obtain a session token and store it locally
   logout                       remove the stored token

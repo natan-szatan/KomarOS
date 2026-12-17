@@ -69,6 +69,10 @@ required=(
   /usr/sbin/grub-install
   /usr/sbin/grub-mkconfig
   /usr/sbin/hwclock
+  /opt/komaros/llama-vulkan/llama-server
+  /usr/bin/vulkaninfo
+  /usr/lib/x86_64-linux-gnu/libvulkan.so.1
+  /usr/lib/komaros/tty1.sh
   /usr/share/backgrounds/komaros/wallpaper-default.png
 )
 for path in "${required[@]}"; do

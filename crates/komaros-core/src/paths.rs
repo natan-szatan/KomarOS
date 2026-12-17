@@ -60,15 +60,27 @@ impl AppPaths {
                 paths.config_file = PathBuf::from(config);
             }
         } else {
-            // A normal desktop user runs `komaros` without the service
-            // environment. Read the system configuration when the user has not
-            // created their own, so update checks and diagnostics use the same
-            // settings as the daemon.
+            // A normal user runs `komaros` without the service environment.
+            // On Server Edition use the server config and data directory so
+            // `sudo komaros update --install` works without extra environment
+            // variables; on desktop fall back to /etc/komaros/komaros.toml.
             #[cfg(target_os = "linux")]
             {
-                let system = Path::new("/etc/komaros/komaros.toml");
-                if !explicit_home && !paths.config_file.exists() && system.exists() {
-                    paths.config_file = system.to_path_buf();
+                let server_config = Path::new("/etc/komaros/server.toml");
+                let server_unit =
+                    Path::new("/etc/systemd/system/multi-user.target.wants/komaros-api.service");
+                let has_env_home = std::env::var_os("KOMAROS_HOME")
+                    .map(|v| !v.is_empty())
+                    .unwrap_or(false);
+                if !has_env_home && server_config.exists() && server_unit.exists() {
+                    paths = Self::new("/var/lib/komaros");
+                    paths.config_file = server_config.to_path_buf();
+                    paths.logs_dir = PathBuf::from("/var/log/komaros");
+                } else {
+                    let system = Path::new("/etc/komaros/komaros.toml");
+                    if !explicit_home && !paths.config_file.exists() && system.exists() {
+                        paths.config_file = system.to_path_buf();
+                    }
                 }
             }
         }
