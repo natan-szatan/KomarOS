@@ -4,6 +4,22 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.3.3] - 2026-12-17
+
+### Fixed
+
+- Server ISO now ships the Calamares `mount.conf` (plus `fstab.conf`,
+  `machineid.conf`, `grubcfg.conf`, `initramfs.conf`, `umount.conf`). Debian's
+  `calamares` package does not include default module configuration, so the
+  `mount` module previously ran without extra mounts: the target chroot had no
+  `/proc`, `/sys`, `/dev`, `/run`, `/run/udev`, `/dev/pts` or `efivarfs`.
+  `grub-install` therefore failed with exit code 1 ("cannot find a device for
+  `/boot/efi` (is /dev mounted?)"), and EFI boot entry registration could not
+  work. With `extraMounts` restored, the same grub-install command finishes
+  successfully in a UEFI QEMU test.
+- Server ISO validator now requires `mount.conf` and checks that it contains
+  the proc, sysfs, /dev, /run, /run/udev, /dev/pts and efivarfs mounts.
+
 ## [0.3.2] - 2026-12-17
 
 ### Fixed
