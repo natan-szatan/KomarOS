@@ -6,7 +6,10 @@
 graphical application is the Calamares installer. It includes the KomarOS
 binaries, the Server Edition configuration, the TTY status panel, bubblewrap,
 SSH, nftables, NetworkManager, GPU firmware/Vulkan tools and the bundled
-Qwen3-0.6B model.
+Qwen3-0.6B fallback model. On first service start the engines download and
+SHA-256-verify the primary Qwen3-1.7B Q4_K_M model (1.28 GB) into
+`/var/lib/komaros/models/`; without internet they fall back to the bundled
+0.6B model and chat returns HTTP 503 while the download is still running.
 
 ## Installer steps
 

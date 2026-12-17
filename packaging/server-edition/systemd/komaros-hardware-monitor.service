@@ -7,6 +7,7 @@ After=local-fs.target
 Type=simple
 User=komaros
 Group=komaros
+SupplementaryGroups=video render
 Environment=KOMAROS_RUN_DIR=/run/komaros
 Environment=KOMAROS_MONITOR_SECS=2
 ExecStart=/usr/bin/komarosd --role hardware-monitor

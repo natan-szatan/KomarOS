@@ -8,6 +8,7 @@ Wants=network-online.target komaros-battery-manager.service komaros-ai-cpu.servi
 Type=simple
 User=komaros
 Group=komaros
+SupplementaryGroups=video render
 Environment=KOMAROS_HOME=/var/lib/komaros
 Environment=KOMAROS_CONFIG=/etc/komaros/server.toml
 Environment=KOMAROS_LOG_DIR=/var/log/komaros

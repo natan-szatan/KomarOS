@@ -8,20 +8,20 @@ Before=komaros-api.service
 Type=simple
 User=komaros
 Group=komaros
-SupplementaryGroups=video
+SupplementaryGroups=video render
 Environment=KOMAROS_RUN_DIR=/run/komaros
 ExecStart=/usr/lib/komaros/ai-engine.sh gpu
 Restart=on-failure
 RestartSec=5
-TimeoutStartSec=300
-MemoryMax=2500M
+TimeoutStartSec=1200
+MemoryMax=3072M
 CPUQuota=200%
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 ReadOnlyPaths=/opt/komaros
-ReadWritePaths=/run/komaros
+ReadWritePaths=/run/komaros /var/lib/komaros/models
 LimitNOFILE=4096
 
 [Install]

@@ -12,8 +12,8 @@ the first-boot token in `/root/komaros-api-token.txt`.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/api/v1/chat/gpu` | GPU Chat; response has `backend`, `acceleration`, `engine` |
-| POST | `/api/v1/chat/cpu` | CPU Chat; separate engine on 127.0.0.1:8082 |
+| POST | `/api/v1/chat/gpu` | GPU Chat; response has `backend`, `acceleration`, `engine`; `stream:true` returns SSE |
+| POST | `/api/v1/chat/cpu` | CPU Chat; separate engine on 127.0.0.1:8082; `stream:true` returns SSE |
 | POST | `/api/v1/images/analyze` | Vision model analysis; OCR via `POST /api/vision/ocr` |
 | POST | `/api/v1/images/generate` | Returns `422 UNSUPPORTED_CAPABILITY` on this hardware |
 | GET | `/api/v1/images/models` | Vision/image models and generation capability |
@@ -23,8 +23,14 @@ the first-boot token in `/root/komaros-api-token.txt`.
 Chat body:
 
 ```json
-{"model":"qwen3-0.6b-instruct","messages":[{"role":"user","content":"Cześć"}],"max_tokens":256}
+{"model":"qwen3-1.7b-instruct","messages":[{"role":"user","content":"Cześć"}],"max_tokens":256,"stream":true}
 ```
+
+If no `system` message is supplied, the API adds the default Polish system
+prompt. Both chat endpoints apply real-tokenizer history trimming with a short
+fact-preserving summary; an oversized single message returns HTTP 400 with a
+readable token error, never HTTP 502. While a model is downloading, chat
+endpoints return HTTP 503 with a readable message instead of a backend error.
 
 `acceleration` is `"vulkan"` only when the GPU engine verified Vulkan;
 otherwise the GPU endpoint reports `"cpu_fallback"`. The API never reports CPU

@@ -22,6 +22,8 @@ pub enum KomarError {
     Conflict(String),
     #[error("resource exhausted: {0}")]
     ResourceExhausted(String),
+    #[error("temporarily unavailable: {0}")]
+    Unavailable(String),
     #[error("backend error: {0}")]
     Backend(String),
     #[error("timeout: {0}")]
@@ -48,6 +50,7 @@ impl KomarError {
             KomarError::Conflict(_) => 409,
             KomarError::Unsupported(_) => 422,
             KomarError::ResourceExhausted(_) => 429,
+            KomarError::Unavailable(_) => 503,
             KomarError::Timeout(_) => 504,
             KomarError::Backend(_) => 502,
             _ => 500,
@@ -64,6 +67,7 @@ impl KomarError {
             KomarError::BadRequest(_) => "bad_request",
             KomarError::Conflict(_) => "conflict",
             KomarError::ResourceExhausted(_) => "resource_exhausted",
+            KomarError::Unavailable(_) => "unavailable",
             KomarError::Backend(_) => "backend_error",
             KomarError::Timeout(_) => "timeout",
             KomarError::Unsupported(_) => "unsupported",

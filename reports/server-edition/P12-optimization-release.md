@@ -3,11 +3,14 @@
 ## Performance and limits
 
 - Two independent llama.cpp engines, 127.0.0.1:8082 (CPU) and 127.0.0.1:8081
-  (GPU/Vulkan or honest CPU fallback); one small Qwen3-0.6B Q4_K_M model each
-  on disk (484 MB).
-- systemd resource caps: API 512M, battery 128M, CPU engine 1800M (300% CPU),
-  GPU engine 2500M (200% CPU), monitor 256M, display 128M, agents/tools/runner
-  128M each; context 2048, max output 512 tokens.
+  (GPU/Vulkan or honest CPU fallback); primary Qwen3-1.7B-Instruct Q4_K_M
+  (1.28 GB, downloaded and SHA-256-verified into `/var/lib/komaros/models/`),
+  with the bundled Qwen3-0.6B Q4_K_M (484 MB) kept as an offline fallback.
+- systemd resource caps: API 512M, battery 128M, CPU engine 3072M (300% CPU),
+  GPU engine 3072M (200% CPU), monitor 256M, display 128M, agents/tools/runner
+  128M each; context 4096, max output 512 tokens; real-tokenizer trimming and
+  summarization; `scripts/tests/cpu_ai_regression.py` 100-test suite; see
+  `CPU_AI_REPAIR_REPORT.md` for measured results.
 - Battery profile stops GPU and background services at the critical bands and
   unloads heavy work; AC restore requires 40%.
 - Code sandbox limits: 1–120 s, 32–2048 MB hint, 128 processes, 512 KiB output,
@@ -28,7 +31,7 @@ stored in the repository; first boot generates credentials/token on target.
 
 ## Release
 
-- Version 0.3.5; tag `server-v0.3.5`; workflow
+- Version 0.3.6; tag `server-v0.3.6`; workflow
   `.github/workflows/server-release.yml` builds Debian 13 binaries in a
   `debian:trixie`-equivalent debootstrap chroot, builds .deb packages, fetches
   the pinned model and llama.cpp, builds and validates the Server ISO, and

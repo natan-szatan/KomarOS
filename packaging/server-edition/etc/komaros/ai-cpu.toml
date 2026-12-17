@@ -1,18 +1,23 @@
 # CPU engine (komaros-ai-cpu.service)
+# Primary model: Qwen3-1.7B-Instruct Q4_K_M (Apache-2.0, 1.28 GB). It is
+# downloaded once to /var/lib/komaros/models with a pinned SHA-256. The
+# 0.6B model bundled in the ISO remains an offline fallback.
 [engine]
 backend = "cpu"
 host = "127.0.0.1"
 port = 8082
 binary = "/opt/komaros/llama/llama-server"
-model_name = "qwen3-0.6b-instruct"
-model = "/opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf"
-model_url = "https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/main/Qwen_Qwen3-0.6B-Q4_K_M.gguf"
-model_sha256 = "9acfc1e001311f34b4252001b626f2e466d592a42065f66571bff3790d4e1b14"
+model_name = "qwen3-1.7b-instruct"
+model = "/var/lib/komaros/models/qwen3-1.7b-instruct-q4_k_m.gguf"
+model_url = "https://huggingface.co/bartowski/Qwen_Qwen3-1.7B-GGUF/resolve/main/Qwen_Qwen3-1.7B-Q4_K_M.gguf"
+model_sha256 = "72c5c3cb38fa32d5256e2fe30d03e7a64c6c79e668ad84057e3bd66e250b24fb"
 model_license = "Apache-2.0"
+fallback_model = "/opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf"
+fallback_model_name = "qwen3-0.6b-instruct"
 threads = 4
-context = 2048
+context = 4096
 max_tokens = 512
 parallel = 1
 idle_unload_secs = 900
-max_ram_mb = 1800
+max_ram_mb = 3072
 reasoning = "off"

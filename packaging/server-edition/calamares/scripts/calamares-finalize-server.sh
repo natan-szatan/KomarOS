@@ -41,6 +41,7 @@ rm -f /var/lib/komaros/.server-firstboot-done /var/lib/komaros/.firstboot-done
 rm -f /var/lib/komaros/bootstrap-credentials.txt 2>/dev/null || true
 rm -rf /var/lib/komaros/* 2>/dev/null || true
 install -d -o komaros -g komaros -m 0750 /var/lib/komaros
+install -d -o komaros -g komaros -m 0750 /var/lib/komaros/models /var/lib/komaros/backups /var/lib/komaros/workspace
 
 log "configuring SSH and firewall"
 install -d -m 0755 /etc/ssh/sshd_config.d
@@ -80,6 +81,14 @@ log "configuring GRUB for headless server"
 if [ -f /etc/default/grub ]; then
     sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=5/' /etc/default/grub 2>/dev/null || true
     sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3"/' /etc/default/grub 2>/dev/null || true
+fi
+
+log "granting GPU render-node access to service and administrators"
+if getent group render >/dev/null 2>&1; then
+    usermod -aG render komaros >/dev/null 2>&1 || true
+    for member in $(getent group sudo 2>/dev/null | cut -d: -f4 | tr ',' ' '); do
+        usermod -aG render "$member" >/dev/null 2>&1 || true
+    done
 fi
 
 log "enabling KomarOS Server services"

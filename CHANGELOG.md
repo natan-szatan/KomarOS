@@ -4,6 +4,44 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.3.6] - 2026-12-18
+
+### Fixed
+
+- **CPU AI engine repair (Qwen3-1.7B-Instruct Q4_K_M):** the weak bundled
+  Qwen3-0.6B model is replaced as the primary CPU/GPU model by
+  `qwen3-1.7b-instruct` (1.28 GB, SHA-256 pinned), downloaded once into
+  `/var/lib/komaros/models/` with `flock` serialization, resume (`curl -C -`)
+  and a readable HTTP 503 while loading. The bundled 0.6B model remains an
+  offline fallback and is recorded honestly in `ai-*-state.json`.
+- **Context overflow fixed:** default context raised from 2048 to 4096 tokens
+  (`--parallel 1`), chat requests are measured with the real model tokenizer
+  via llama.cpp `/apply-template` + `/tokenize`, output tokens are reserved,
+  old turns are replaced with a short Polish fact-preserving summary, and an
+  oversized single message returns HTTP 400 with the token/context numbers
+  instead of backend HTTP 502. 8192 context was also tested (see
+  `CPU_AI_REPAIR_REPORT.md`).
+- **Repetition and prompt fixes:** llama.cpp now receives repetition/presence/
+  frequency penalties (`repeat_penalty 1.05`, `repeat_last_n 128`,
+  `presence_penalty 0.1`, `frequency_penalty 0.1`, `temperature 0.3`,
+  `top_p 0.8`, `top_k 20`); a concise Polish default system prompt is injected
+  only when the client sends none; Qwen3 hidden thinking stays disabled
+  (`--reasoning off --jinja`); model aliases and agent heartbeats report the
+  real model name.
+- **Token streaming for Server chat API:** `POST /api/v1/chat/cpu` and
+  `/api/v1/chat/gpu` now support `stream: true` and emit OpenAI-compatible SSE
+  chunks (in addition to `/v1/chat/completions` streaming).
+- **GPU Vulkan render-node access:** `komaros`, sudo administrators and
+  Calamares-created users are added to the `render` group; the AI/API/hardware
+  monitor units get `SupplementaryGroups=video render`; model downloads are
+  allowed by `ReadWritePaths=/var/lib/komaros/models`. AI engine memory caps
+  raised to 3072M for the 1.7B model at 4096 context.
+- **Regression suite:** added `scripts/tests/cpu_ai_regression.py` with 100
+  real-model tests (20 technical, 20 typos, 10 math, 10 programming with
+  code execution/C compilation, 10 Linux, 10 hardware, 10 multi-turn, 10
+  safety) and explicit merytoryczne criteria, plus `CPU_AI_REPAIR_REPORT.md`
+  with audit findings and measured results.
+
 ## [0.3.5] - 2026-12-17
 
 ### Fixed

@@ -191,19 +191,58 @@ pub struct SamplingParams {
     pub stop: Vec<String>,
     pub seed: Option<i64>,
     pub repeat_penalty: f32,
+    /// Number of recent tokens considered by the repetition penalty.
+    #[serde(default = "default_repeat_last_n")]
+    pub repeat_last_n: u32,
+    /// Penalty for tokens that already appeared in the prompt/output.
+    #[serde(default = "default_presence_penalty")]
+    pub presence_penalty: f32,
+    /// Penalty proportional to how often a token already appeared.
+    #[serde(default = "default_frequency_penalty")]
+    pub frequency_penalty: f32,
+}
+
+fn default_repeat_last_n() -> u32 {
+    128
+}
+
+fn default_presence_penalty() -> f32 {
+    0.1
+}
+
+fn default_frequency_penalty() -> f32 {
+    0.1
 }
 
 impl Default for SamplingParams {
     fn default() -> Self {
         Self {
-            temperature: 0.7,
-            top_p: 0.95,
-            top_k: 40,
-            max_tokens: 1024,
+            temperature: 0.3,
+            top_p: 0.8,
+            top_k: 20,
+            max_tokens: 512,
             stop: vec![],
             seed: None,
-            repeat_penalty: 1.1,
+            repeat_penalty: 1.05,
+            repeat_last_n: default_repeat_last_n(),
+            presence_penalty: default_presence_penalty(),
+            frequency_penalty: default_frequency_penalty(),
         }
+    }
+}
+
+#[cfg(test)]
+mod sampling_tests {
+    use super::*;
+
+    #[test]
+    fn sampling_defaults_penalise_repetition_without_over_penalising() {
+        let params = SamplingParams::default();
+        assert_eq!(params.repeat_penalty, 1.05);
+        assert_eq!(params.repeat_last_n, 128);
+        assert_eq!(params.presence_penalty, 0.1);
+        assert_eq!(params.frequency_penalty, 0.1);
+        assert!(params.temperature > 0.0 && params.temperature <= 0.5);
     }
 }
 

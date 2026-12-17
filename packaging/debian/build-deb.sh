@@ -221,7 +221,18 @@ if ! getent passwd komaros >/dev/null 2>&1; then
         --gecos "KomarOS service" komaros >/dev/null
 fi
 
-install -d -o komaros -g komaros -m 0750 /var/lib/komaros /var/log/komaros
+# GPU/Vulkan render nodes are group-owned by render (0660). Add the service
+# user and existing sudo administrators so Vulkan acceleration works.
+if getent group render >/dev/null 2>&1; then
+    usermod -aG render komaros >/dev/null 2>&1 || true
+    for member in $(getent group sudo 2>/dev/null | cut -d: -f4 | tr ',' ' '); do
+        usermod -aG render "$member" >/dev/null 2>&1 || true
+    done
+fi
+
+install -d -o komaros -g komaros -m 0750 /var/lib/komaros /var/lib/komaros/models /var/log/komaros
+chown komaros:komaros /var/lib/komaros/models 2>/dev/null || true
+chmod 0750 /var/lib/komaros/models 2>/dev/null || true
 install -d -m 0755 -o root -g komaros /etc/komaros
 if [ ! -e /etc/komaros/komaros.toml ]; then
     install -m 0664 -o root -g komaros /usr/share/komaros/komaros.toml.default /etc/komaros/komaros.toml
@@ -244,6 +255,17 @@ if [ -d /run/systemd/system ] && [ -z "${DPKG_ROOT:-}" ]; then
     if systemctl is-enabled komaros-api.service >/dev/null 2>&1; then
         # Server Edition: keep desktop units masked, expose the emergency
         # console on tty2 and clean up the kernel console for older installs.
+        # Migrate 0.3.4-generation configs to the 4096-context Qwen3-1.7B
+        # defaults without touching configs the administrator already changed.
+        for cfg in server.toml ai-cpu.toml ai-gpu.toml; do
+            if [ ! -f "/etc/komaros/$cfg" ] && [ -f "/usr/share/komaros/server/$cfg" ]; then
+                install -m 0664 -o root -g komaros "/usr/share/komaros/server/$cfg" "/etc/komaros/$cfg"
+            elif [ -f "/etc/komaros/$cfg" ] && [ -f "/usr/share/komaros/server/$cfg" ]; then
+                if grep -qE 'qwen3-0\.6b-instruct|context = 2048|context_tokens = 2048' "/etc/komaros/$cfg"; then
+                    install -m 0664 -o root -g komaros "/usr/share/komaros/server/$cfg" "/etc/komaros/$cfg"
+                fi
+            fi
+        done
         systemctl enable getty@tty2.service >/dev/null 2>&1 || true
         systemctl start --no-block getty@tty2.service >/dev/null 2>&1 || true
         if [ -f /etc/default/grub ] && ! grep -q 'loglevel=3' /etc/default/grub; then
