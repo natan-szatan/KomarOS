@@ -50,14 +50,48 @@ fields are listed in `unavailable` and the panel shows `n/a`.
   (`/proc/sys/kernel/unprivileged_userns_clone` on some kernels; Debian 13
   default allows them).
 
+## Console, login and ACPI BIOS errors
+
+- `ACPI BIOS Error (bug): Could not resolve symbol [\_SB.PCI0.GFX0.DSM.ECR1]`
+  comes from the old Lenovo firmware and is harmless. The installed GRUB
+  command line uses `quiet loglevel=3` (suppresses it on the console; still in
+  `journalctl -k`). If you installed an older release, 0.3.4 updates the line
+  in postinst or run:
+  `sudo sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3"/' /etc/default/grub && sudo update-grub`.
+- tty1 runs the status panel. Press `q` or Ctrl+C to close the panel and get a
+  normal login prompt on tty1; logging out returns to the panel. `Ctrl+Alt+F2`
+  switches to the `getty@tty2` emergency console; `Ctrl+Alt+F1` returns.
+- First-boot audit output goes to the journal, not the console:
+  `journalctl -u komaros-firstboot-server -b`.
+
+## GPU not used / no GPU acceleration
+
+- Run `komaros drivers` and `vulkaninfo --summary`. The panel shows real names
+  (`Intel HD Graphics 5500`, `AMD Radeon R5 M330`); `llvmpipe` means software
+  Vulkan and correctly remains `cpu_fallback`.
+- The Vulkan engine binary must exist at
+  `/opt/komaros/llama-vulkan/llama-server`; check
+  `systemctl status komaros-ai-gpu` and `/run/komaros/ai-gpu-state.json`
+  (`reason` explains a fallback).
+- Missing firmware/Vulkan packages: `sudo komaros drivers --install` (bundled
+  packages work offline; apt-get update is only attempted if a package is
+  missing).
+- The Radeon R5 M330 (GCN 1.0 mobile) may not expose usable Vulkan even with
+  firmware; Intel HD 5500 via Mesa ANV is used when available.
+
 ## Update check fails
 
-- `systemctl status komaros-updater.service`; `komaros update --check` with
-  `KOMAROS_CONFIG=/etc/komaros/server.toml`.
+- `systemctl status komaros-updater.service`; test manually with
+  `sudo komaros update --check` (auto-detects `/etc/komaros/server.toml`) or
+  `sudo komaros update --install` to check, download, verify and install.
 - Check DNS/HTTPS from the laptop (`curl -I https://api.github.com`). A test
   network that intercepts TLS will fail certificate validation; KomarOS never
   disables TLS validation.
-- Signed manifests are required; unsigned releases are refused.
+- Signed manifests are required; unsigned releases are refused. Server Edition
+  only considers `server-v*` releases and publishes `update-manifest.json`
+  plus `.sig` next to the `.deb` and ISO.
+- Check `/var/lib/komaros/update-status.json`, `/var/lib/komaros/update-history.jsonl`
+  and `journalctl -u komaros-updater.service -u komaros-api.service`.
 
 ## Installer / GRUB
 

@@ -198,42 +198,46 @@ fn plan_linux(vendor: GpuVendor) -> DriverPlan {
         }
         GpuVendor::Amd => {
             let install = if fedora {
-                "dnf install -y mesa-dri-drivers mesa-vulkan-drivers rocminfo"
+                "dnf install -y mesa-dri-drivers mesa-vulkan-drivers".to_string()
             } else if arch {
-                "pacman -S --needed --noconfirm mesa vulkan-radeon rocminfo"
+                "pacman -S --needed --noconfirm mesa vulkan-radeon".to_string()
             } else {
-                "apt-get install -y mesa-va-drivers mesa-vulkan-drivers firmware-amd-graphics rocminfo"
+                // Try the locally cached/bundled packages first so an
+                // offline-first Server install works without network; only
+                // fall back to apt-get update when a package is missing.
+                let packages = "mesa-vulkan-drivers firmware-amd-graphics firmware-misc-nonfree vulkan-tools libvulkan1 clinfo";
+                format!(
+                    "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {packages} || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {packages})"
+                )
             };
-            plan.steps.push(step(
-                "Update package lists",
-                "apt-get update || dnf check-update || true",
-                true,
-            ));
             plan.steps
-                .push(step("Install the AMD userspace stack", install, true));
+                .push(step("Install the AMD userspace stack", &install, true));
             plan.warnings.push(
-                "The amdgpu kernel driver ships with the kernel; only userspace and firmware are installed here."
+                "The amdgpu/radeon kernel driver ships with the kernel; firmware and the Mesa Vulkan driver are installed here. Old GCN 1.0 mobile chips may still have no usable Vulkan; CPU Chat stays available."
                     .into(),
             );
             plan.rollback = vec![step(
                 "Remove the AMD userspace stack",
-                "apt-get remove -y mesa-vulkan-drivers firmware-amd-graphics || dnf remove -y mesa-vulkan-drivers || true",
+                "apt-get remove -y mesa-vulkan-drivers firmware-amd-graphics firmware-misc-nonfree || dnf remove -y mesa-vulkan-drivers || true",
                 true,
             )];
         }
         GpuVendor::Intel => {
             let install = if fedora {
-                "dnf install -y mesa-dri-drivers mesa-vulkan-drivers intel-media-driver"
+                "dnf install -y mesa-dri-drivers mesa-vulkan-drivers intel-media-driver".to_string()
             } else if arch {
-                "pacman -S --needed --noconfirm mesa vulkan-intel intel-media-driver"
+                "pacman -S --needed --noconfirm mesa vulkan-intel intel-media-driver".to_string()
             } else {
-                "apt-get install -y mesa-va-drivers mesa-vulkan-drivers intel-media-va-driver"
+                let packages = "mesa-vulkan-drivers firmware-intel-graphics firmware-misc-nonfree vulkan-tools libvulkan1 clinfo";
+                format!(
+                    "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {packages} || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends {packages})"
+                )
             };
             plan.steps
-                .push(step("Install the Intel media/Vulkan stack", install, true));
+                .push(step("Install the Intel Vulkan/firmware stack", &install, true));
             plan.rollback = vec![step(
                 "Remove the Intel user-space drivers",
-                "apt-get remove -y mesa-vulkan-drivers intel-media-va-driver || true",
+                "apt-get remove -y mesa-vulkan-drivers firmware-intel-graphics firmware-misc-nonfree || true",
                 true,
             )];
         }

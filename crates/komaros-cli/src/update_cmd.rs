@@ -25,7 +25,16 @@ fn download_path(paths: &AppPaths) -> PathBuf {
 
 fn write_json<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), String> {
     let body = serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?;
-    std::fs::write(path, body).map_err(|e| e.to_string())
+    std::fs::write(path, body).map_err(|e| e.to_string())?;
+    // Root may run `komaros update --install`, while the periodic updater
+    // service runs as the `komaros` user. The parent directory is 0750, so
+    // make the status files writable by that service too.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o666));
+    }
+    Ok(())
 }
 
 /// Query the update source and persist the result for the panel and the timer.
@@ -133,12 +142,43 @@ pub fn apply(paths: &AppPaths) -> Result<(), String> {
         return Err(format!("downloaded artifact is missing: {file}"));
     }
     let config = config(paths);
-    let result = updates::apply_deb(paths, Path::new(file), sha, config.server.port)
-        .map_err(|e| e.to_string())?;
-    println!("update installed; health ok: {}", result.health_ok);
+    let version = state["version"].as_str().unwrap_or_default();
+    let result = if version.is_empty() {
+        updates::apply_deb(paths, Path::new(file), sha, config.server.port)
+    } else {
+        updates::apply_deb_checked(paths, Path::new(file), sha, config.server.port, version)
+    }
+    .map_err(|e| e.to_string())?;
+    println!(
+        "update installed{}; health ok: {}",
+        if result.version.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", result.version)
+        },
+        result.health_ok
+    );
     println!("previous binaries: {}", result.backup_dir);
     println!("rollback: sudo komaros update --rollback");
     Ok(())
+}
+
+/// One-shot command for administrators: check, download, verify and install.
+pub fn install(paths: &AppPaths) -> Result<(), String> {
+    paths.ensure().map_err(|e| e.to_string())?;
+    check(paths)?;
+    let raw = std::fs::read_to_string(status_path(paths))
+        .map_err(|_| "update check did not write update-status.json".to_string())?;
+    let state: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    if state.get("available").and_then(|v| v.as_bool()) != Some(true) {
+        println!(
+            "system is up to date ({}); nothing installed",
+            state["current"].as_str().unwrap_or("?")
+        );
+        return Ok(());
+    }
+    download(paths)?;
+    apply(paths)
 }
 
 /// Restore the binaries saved before the last update.

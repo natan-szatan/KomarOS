@@ -73,6 +73,12 @@ stage_common() {
     cp -a "$ROOT/dist/model/llama/." "$root/opt/komaros/llama/"
     chmod 0755 "$root/opt/komaros/llama/llama-server"
   fi
+  if [ -x "$ROOT/dist/model/llama-vulkan/llama-server" ]; then
+    install -d "$root/opt/komaros/llama-vulkan"
+    cp -a "$ROOT/dist/model/llama-vulkan/." "$root/opt/komaros/llama-vulkan/"
+    chmod 0755 "$root/opt/komaros/llama-vulkan/llama-server"
+  fi
+  printf '%s\n' "$VERSION" > "$root/usr/share/komaros/VERSION"
   install -m 0644 "$ROOT/packaging/sysusers/komaros.tmpfiles" "$root/usr/lib/tmpfiles.d/komaros.conf"
   install -m 0644 "$ROOT/packaging/sysusers/komaros.sysusers" "$root/usr/lib/sysusers.d/komaros.conf"
   install -m 0644 "$ROOT/packaging/etc/komaros.toml" "$root/etc/komaros/komaros.toml"
@@ -235,16 +241,29 @@ fi
 
 if [ -d /run/systemd/system ] && [ -z "${DPKG_ROOT:-}" ]; then
     systemctl daemon-reload >/dev/null 2>&1 || true
-    systemctl enable komaros.service >/dev/null 2>&1 || true
-    systemctl enable komaros-firstboot.service >/dev/null 2>&1 || true
-    systemctl enable komaros-update.timer >/dev/null 2>&1 || true
-    if [ -x /opt/komaros/llama/llama-server ] && \
-       [ -f /opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf ]; then
-        systemctl enable komaros-llama.service >/dev/null 2>&1 || true
-        systemctl restart komaros-llama.service >/dev/null 2>&1 || true
-    fi
-    if [ -x /usr/bin/komarosd ]; then
-        systemctl restart komaros.service >/dev/null 2>&1 || true
+    if systemctl is-enabled komaros-api.service >/dev/null 2>&1; then
+        # Server Edition: keep desktop units masked, expose the emergency
+        # console on tty2 and clean up the kernel console for older installs.
+        systemctl enable getty@tty2.service >/dev/null 2>&1 || true
+        systemctl start --no-block getty@tty2.service >/dev/null 2>&1 || true
+        if [ -f /etc/default/grub ] && ! grep -q 'loglevel=3' /etc/default/grub; then
+            sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3"/' /etc/default/grub >/dev/null 2>&1 || true
+            if command -v update-grub >/dev/null 2>&1; then
+                update-grub >/dev/null 2>&1 || true
+            fi
+        fi
+    else
+        systemctl enable komaros.service >/dev/null 2>&1 || true
+        systemctl enable komaros-firstboot.service >/dev/null 2>&1 || true
+        systemctl enable komaros-update.timer >/dev/null 2>&1 || true
+        if [ -x /opt/komaros/llama/llama-server ] && \
+           [ -f /opt/komaros/models/qwen3-0.6b-instruct-q4_k_m.gguf ]; then
+            systemctl enable komaros-llama.service >/dev/null 2>&1 || true
+            systemctl restart komaros-llama.service >/dev/null 2>&1 || true
+        fi
+        if [ -x /usr/bin/komarosd ]; then
+            systemctl restart komaros.service >/dev/null 2>&1 || true
+        fi
     fi
 fi
 

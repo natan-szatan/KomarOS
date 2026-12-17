@@ -61,6 +61,8 @@ efibootmgr
 rsync
 linux-image-amd64
 firmware-amd-graphics
+firmware-intel-graphics
+firmware-misc-nonfree
 firmware-iwlwifi
 firmware-realtek
 mesa-vulkan-drivers

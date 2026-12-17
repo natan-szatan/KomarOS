@@ -46,7 +46,7 @@ if [ -d /opt/komaros/server/usr/lib/komaros ]; then
     chmod 0755 /usr/lib/komaros/*.sh /usr/lib/komaros/display.py 2>/dev/null || true
 fi
 if id komaros >/dev/null 2>&1; then
-    chown -R komaros:komaros /opt/komaros/models /opt/komaros/llama 2>/dev/null || true
+    chown -R komaros:komaros /opt/komaros/models /opt/komaros/llama /opt/komaros/llama-vulkan 2>/dev/null || true
 fi
 
 log "installing Calamares branding and settings"
@@ -81,4 +81,8 @@ ln -sf /usr/lib/systemd/system/graphical.target /etc/systemd/system/default.targ
 
 rm -f /etc/machine-id /var/lib/dbus/machine-id 2>/dev/null || true
 rm -f /etc/ssh/ssh_host_* 2>/dev/null || true
+# Build-time staging only: the .deb files and installer sources are already
+# installed/copied above. Removing them saves ~55 MB in the live squashfs
+# (important for the 2 GiB GitHub release asset limit).
+rm -rf /opt/komaros/packages /opt/komaros/calamares /opt/komaros/server
 log "server live configuration complete"

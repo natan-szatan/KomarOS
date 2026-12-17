@@ -328,7 +328,16 @@ pub struct GhRelease {
 }
 
 pub fn release_version(tag: &str) -> String {
-    tag.trim().trim_start_matches(['v', 'V']).to_string()
+    let tag = tag.trim();
+    let lower = tag.to_ascii_lowercase();
+    for prefix in ["server-v", "server-"] {
+        if lower.starts_with(prefix) {
+            return tag[prefix.len()..]
+                .trim_start_matches(['v', 'V'])
+                .to_string();
+        }
+    }
+    tag.trim_start_matches(['v', 'V']).to_string()
 }
 
 /// stable: only final tags (no prerelease flag, no -rc/-beta suffix).
@@ -348,9 +357,21 @@ pub fn channel_accepts(channel: &str, release: &GhRelease) -> bool {
 }
 
 pub fn select_release(releases: &[GhRelease], channel: &str) -> Option<GhRelease> {
+    select_release_for(releases, channel, "")
+}
+
+/// Select the newest release for a channel, optionally restricted to tags with
+/// a prefix (for example `server-v` so Server Edition ignores desktop tags).
+pub fn select_release_for(
+    releases: &[GhRelease],
+    channel: &str,
+    tag_prefix: &str,
+) -> Option<GhRelease> {
+    let prefix = tag_prefix.trim().to_ascii_lowercase();
     let mut best: Option<GhRelease> = None;
     for release in releases
         .iter()
+        .filter(|r| prefix.is_empty() || r.tag_name.to_ascii_lowercase().starts_with(&prefix))
         .filter(|r| channel_accepts(channel, r))
         .filter(|r| !release_version(&r.tag_name).is_empty())
     {
@@ -449,6 +470,20 @@ pub fn check_github(
     public_key: &str,
     etag: Option<&str>,
 ) -> Result<GitHubCheck> {
+    check_github_prefixed(current, owner, repo, channel, public_key, etag, "")
+}
+
+/// Like [`check_github`], but only considers release tags starting with
+/// `tag_prefix`. Server Edition uses `server-v` to stay on its own release line.
+pub fn check_github_prefixed(
+    current: &str,
+    owner: &str,
+    repo: &str,
+    channel: &str,
+    public_key: &str,
+    etag: Option<&str>,
+    tag_prefix: &str,
+) -> Result<GitHubCheck> {
     if owner.trim().is_empty() || repo.trim().is_empty() {
         return Err(KomarError::Config(
             "updates.repo must be set to owner/repository".into(),
@@ -524,7 +559,7 @@ pub fn check_github(
         .json()
         .map_err(|e| KomarError::Config(format!("invalid github releases payload: {e}")))?;
     let seen = releases.len();
-    let Some(release) = select_release(&releases, channel) else {
+    let Some(release) = select_release_for(&releases, channel, tag_prefix) else {
         return Ok(GitHubCheck {
             info: UpdateInfo {
                 current: current.into(),
@@ -623,7 +658,15 @@ pub fn check_with_config(
             .repo
             .split_once('/')
             .ok_or_else(|| KomarError::Config("updates.repo must be owner/repository".into()))?;
-        return check_github(current, owner, repo, &cfg.channel, &cfg.public_key, None);
+        return check_github_prefixed(
+            current,
+            owner,
+            repo,
+            &cfg.channel,
+            &cfg.public_key,
+            None,
+            &cfg.tag_prefix,
+        );
     }
     let feed = if !cfg.feed.trim().is_empty() {
         cfg.feed.clone()
@@ -700,7 +743,7 @@ pub fn download_verified(paths: &AppPaths, info: &UpdateInfo) -> Result<Download
 }
 
 #[cfg(target_os = "linux")]
-fn wait_for_health(port: u16, seconds: u64) -> bool {
+fn wait_for_health_version(port: u16, seconds: u64, expected_version: Option<&str>) -> bool {
     let client = match http_client(Duration::from_secs(3)) {
         Ok(c) => c,
         Err(_) => return false,
@@ -709,12 +752,28 @@ fn wait_for_health(port: u16, seconds: u64) -> bool {
     for _ in 0..(seconds * 2) {
         if let Ok(resp) = client.get(&url).send() {
             if resp.status().is_success() {
-                return true;
+                match expected_version {
+                    None => return true,
+                    Some(expected) => {
+                        if let Ok(text) = resp.text() {
+                            if let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) {
+                                if value.get("version").and_then(|v| v.as_str()) == Some(expected) {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
         std::thread::sleep(Duration::from_millis(500));
     }
     false
+}
+
+#[cfg(target_os = "linux")]
+fn wait_for_health(port: u16, seconds: u64) -> bool {
+    wait_for_health_version(port, seconds, None)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -748,6 +807,53 @@ fn append_history(paths: &AppPaths, entry: &serde_json::Value) {
     }
 }
 
+/// Server Edition runs separate units (komaros-api etc.) instead of the
+/// desktop `komaros.service`; detect that from the active configuration.
+#[cfg(target_os = "linux")]
+fn is_server_install(paths: &AppPaths) -> bool {
+    if let Ok(cfg) = komaros_core::config::Config::load_or_default(&paths.config_file) {
+        if cfg.edition.eq_ignore_ascii_case("server") {
+            return true;
+        }
+    }
+    crate::util::run_command(
+        "systemctl",
+        &["is-enabled", "komaros-api.service"],
+        Duration::from_secs(5),
+    )
+    .success
+}
+
+#[cfg(target_os = "linux")]
+fn restart_services(server: bool) {
+    if server {
+        // Do not restart komaros-display.service here: an admin may be updating
+        // from a login shell on tty1 and the login lives in that unit's cgroup.
+        for unit in [
+            "komaros-ai-cpu.service",
+            "komaros-ai-gpu.service",
+            "komaros-agent-cpu.service",
+            "komaros-agent-gpu.service",
+            "komaros-battery-manager.service",
+            "komaros-hardware-monitor.service",
+            "komaros-api.service",
+        ] {
+            let verb = if unit == "komaros-api.service" {
+                "restart"
+            } else {
+                "try-restart"
+            };
+            let _ = crate::util::run_command("systemctl", &[verb, unit], Duration::from_secs(120));
+        }
+    } else {
+        let _ = crate::util::run_command(
+            "systemctl",
+            &["restart", "komaros.service"],
+            Duration::from_secs(120),
+        );
+    }
+}
+
 /// Install a verified .deb. Requires root. Keeps the previous binaries and
 /// restores them (with a service restart) when the health check fails.
 #[cfg(target_os = "linux")]
@@ -757,10 +863,40 @@ pub fn apply_deb(
     expected_sha: &str,
     port: u16,
 ) -> Result<ApplyResult> {
+    apply_deb_inner(paths, deb_path, expected_sha, port, None)
+}
+
+/// Like [`apply_deb`], but also requires `/healthz` to report
+/// `expected_version` after the restart before the update is accepted.
+#[cfg(target_os = "linux")]
+pub fn apply_deb_checked(
+    paths: &AppPaths,
+    deb_path: &Path,
+    expected_sha: &str,
+    port: u16,
+    expected_version: &str,
+) -> Result<ApplyResult> {
+    apply_deb_inner(
+        paths,
+        deb_path,
+        expected_sha,
+        port,
+        Some(expected_version),
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn apply_deb_inner(
+    paths: &AppPaths,
+    deb_path: &Path,
+    expected_sha: &str,
+    port: u16,
+    expected_version: Option<&str>,
+) -> Result<ApplyResult> {
     let whoami = crate::util::run_command("id", &["-u"], Duration::from_secs(5));
     if whoami.stdout.trim() != "0" {
         return Err(KomarError::BadRequest(
-            "installing an update requires root: sudo komaros update --apply".into(),
+            "installing an update requires root: sudo komaros update --install".into(),
         ));
     }
     let actual = sha256_file(deb_path)?;
@@ -769,6 +905,7 @@ pub fn apply_deb(
             "refusing to install an artifact with a mismatched checksum".into(),
         ));
     }
+    let server = is_server_install(paths);
     let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
     let backup = paths.home.join("backups").join(format!("update-{stamp}"));
     std::fs::create_dir_all(&backup)?;
@@ -783,8 +920,10 @@ pub fn apply_deb(
         .to_str()
         .ok_or_else(|| KomarError::BadRequest("package path is not UTF-8".into()))?;
     let install = crate::util::run_command(
-        "apt-get",
+        "env",
         &[
+            "DEBIAN_FRONTEND=noninteractive",
+            "apt-get",
             "install",
             "-y",
             "--allow-downgrades",
@@ -800,14 +939,11 @@ pub fn apply_deb(
             install.summary()
         )));
     }
-    let _ = crate::util::run_command(
-        "systemctl",
-        &["restart", "komaros.service"],
-        Duration::from_secs(120),
-    );
-    let health_ok = wait_for_health(port, 30);
+    restart_services(server);
+    let health_ok = wait_for_health_version(port, 60, expected_version);
+    let version = expected_version.unwrap_or_default().to_string();
     let result = ApplyResult {
-        version: String::new(),
+        version: version.clone(),
         backup_dir: backup.display().to_string(),
         health_ok,
     };
@@ -815,6 +951,8 @@ pub fn apply_deb(
         paths,
         &serde_json::json!({
             "action": "apply",
+            "edition": if server { "server" } else { "desktop" },
+            "version": version,
             "backup": result.backup_dir,
             "health_ok": health_ok,
             "at": stamp,
@@ -822,14 +960,13 @@ pub fn apply_deb(
     );
     if !health_ok {
         restore_binaries(&backup)?;
-        let _ = crate::util::run_command(
-            "systemctl",
-            &["restart", "komaros.service"],
-            Duration::from_secs(120),
-        );
-        return Err(KomarError::Backend(
-            "update installed but the health check failed; previous binaries restored".into(),
-        ));
+        restart_services(server);
+        return Err(KomarError::Backend(format!(
+            "update installed but the health check failed{}; previous binaries restored",
+            expected_version
+                .map(|v| format!(" (expected version {v})"))
+                .unwrap_or_default()
+        )));
     }
     Ok(result)
 }
@@ -840,6 +977,19 @@ pub fn apply_deb(
     _deb_path: &Path,
     _expected_sha: &str,
     _port: u16,
+) -> Result<ApplyResult> {
+    Err(KomarError::BadRequest(
+        "installing packages is only supported on Linux".into(),
+    ))
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn apply_deb_checked(
+    _paths: &AppPaths,
+    _deb_path: &Path,
+    _expected_sha: &str,
+    _port: u16,
+    _expected_version: &str,
 ) -> Result<ApplyResult> {
     Err(KomarError::BadRequest(
         "installing packages is only supported on Linux".into(),
@@ -883,17 +1033,15 @@ pub fn rollback(paths: &AppPaths, port: u16) -> Result<RollbackResult> {
             "no update backup available to roll back to".into(),
         ));
     };
+    let server = is_server_install(paths);
     restore_binaries(&backup)?;
-    let _ = crate::util::run_command(
-        "systemctl",
-        &["restart", "komaros.service"],
-        Duration::from_secs(120),
-    );
+    restart_services(server);
     let health_ok = wait_for_health(port, 30);
     append_history(
         paths,
         &serde_json::json!({
             "action": "rollback",
+            "edition": if server { "server" } else { "desktop" },
             "from": backup.display().to_string(),
             "health_ok": health_ok,
         }),

@@ -95,6 +95,7 @@ auto_check = true
 auto_install = false
 check_interval_hours = 24
 keep_backups = 3
+tag_prefix = "server-v"
 public_key = "wVKvKa/N1VjI/WLNw9zLRDpW1KzJIP29OlNoi1hfjm4="
 
 [tailscale]

@@ -25,6 +25,29 @@ def load_json(name):
         return None
 
 
+def load_abs(path):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def update_summary():
+    data = load_abs("/var/lib/komaros/update-status.json")
+    if not isinstance(data, dict):
+        return None
+    if data.get("available"):
+        return (
+            f"AKTUALIZACJA: {data.get('latest') or '?'} dostępna "
+            f"(sudo komaros update --install)",
+            True,
+        )
+    latest = data.get("latest")
+    if latest:
+        return (f"Aktualizacje: system aktualny ({data.get('current') or latest})", False)
+    return None
+
+
 def version():
     for path in ("/usr/share/komaros/VERSION", "/etc/komaros/VERSION"):
         try:
@@ -176,8 +199,19 @@ def draw(stdscr):
             model = engine.get("model") or agent.get("model") or "?"
             line(f"  model: {model} | akceleracja: {accel} | urządzenie: {engine.get('device') or '-'}")
             if is_gpu:
+                if accel == "cpu_fallback" and engine.get("reason"):
+                    line(f"  powód fallbacku: {engine.get('reason')}", curses.color_pair(3))
                 gpus = snap.get("gpus", []) if snap else []
-                gpu_txt = ", ".join(f"{g.get('name')} ({g.get('vram_total_mb', 0)} MB)" for g in gpus) or "nie wykryto"
+                parts = []
+                for g in gpus:
+                    vram = g.get("vram_total_mb", 0) or 0
+                    if vram:
+                        parts.append(f"{g.get('name')} ({vram} MB)")
+                    elif g.get("vendor") == "intel":
+                        parts.append(f"{g.get('name')} (pamięć współdzielona)")
+                    else:
+                        parts.append(f"{g.get('name')} (VRAM nieznana)")
+                gpu_txt = ", ".join(parts) or "nie wykryto"
                 line(f"  GPU: {gpu_txt}")
             else:
                 cpu = snap.get("cpu", {}) if snap else {}
@@ -199,21 +233,26 @@ def draw(stdscr):
             line(" STORAGE", curses.color_pair(4) | curses.A_BOLD)
             line(f"  {storage_summary(snap)}")
         line()
-        line(" q = zamknij panel   |   dane odświeżane co 1 s", curses.color_pair(5))
+        upd = update_summary()
+        if upd:
+            text, available = upd
+            line(
+                f" {text}",
+                curses.color_pair(3 if available else 4) | (curses.A_BOLD if available else 0),
+            )
+        line(" q = zamknij panel (logowanie) | Ctrl+Alt+F2 = konsola | dane co 1 s", curses.color_pair(5))
         stdscr.refresh()
 
 
 def main():
     try:
         curses.wrapper(draw)
+    except KeyboardInterrupt:
+        pass
     except Exception as exc:
-        # Keep a readable fallback on a dumb console instead of crashing.
+        # Do not trap the console forever on a dumb terminal: tty1.sh hands
+        # the tty to agetty as soon as we return.
         print(f"KomarOS Server Status: {exc}")
-        while True:
-            snap = load_json("hardware-state.json")
-            battery = load_json("battery-state.json")
-            print(datetime.datetime.now().isoformat(), snap is not None, battery is not None)
-            time.sleep(5)
 
 
 if __name__ == "__main__":

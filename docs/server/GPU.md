@@ -26,18 +26,34 @@ is named as detected hardware.
    `"acceleration": "cpu_fallback"` and records the reason. The API returns
    that exact value; CPU work is never reported as GPU acceleration.
 
-The server ISO includes Mesa Vulkan drivers (`mesa-vulkan-drivers`),
-`vulkan-tools`, `clinfo` and firmware. The Vulkan llama.cpp build is optional
-and can be staged at `/opt/komaros/llama-vulkan/llama-server` (upstream
-`llama-*-bin-ubuntu-vulkan-x64.tar.gz`). The bundled CPU engine is always
+The server ISO bundles the pinned Vulkan llama.cpp build at
+`/opt/komaros/llama-vulkan/llama-server` (release `b13171`, SHA-256 verified),
+Mesa Vulkan drivers (`mesa-vulkan-drivers`), `vulkan-tools`, `clinfo`, and
+the firmware packages `firmware-amd-graphics`, `firmware-intel-graphics`,
+`firmware-misc-nonfree`, `firmware-iwlwifi` and `firmware-realtek`. The bundled
+CPU engine is always available.
+
+The daemon lists real PCI device names (for example `Intel HD Graphics 5500`
+and `AMD Radeon R5 M330`), the kernel driver in use, available VRAM and real
+hardware Vulkan devices. `llvmpipe`/`SwiftShader` are never counted as GPU
+acceleration. Check with:
+
+```bash
+komaros drivers            # GPUs, kernel drivers, backends, firmware packages
+komaros drivers --install  # sudo; install missing Debian firmware/Vulkan packages
+```
+
+The legacy Radeon R5 M330 (GCN 1.0 mobile) may have no usable Vulkan driver
+even with all firmware installed; in that case the Intel iGPU is preferred
+when it exposes a hardware Vulkan device, and otherwise CPU Chat remains
 available.
 
 ## API
 
 - `POST /api/v1/chat/gpu` — uses the `gpu` backend (127.0.0.1:8081). The JSON
   response includes `acceleration`, `engine.device`, `engine.reason`.
-- `GET /api/v1/system/gpu` — detection, `vulkaninfo` summary and the current
-  GPU engine state.
+- `GET /api/v1/system/gpu` — detection, hardware Vulkan devices,
+  `vulkaninfo` summary and the current GPU engine state.
 
 ## Limits
 

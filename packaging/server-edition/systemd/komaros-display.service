@@ -11,7 +11,7 @@ User=root
 Environment=TERM=linux
 Environment=PYTHONUNBUFFERED=1
 Environment=KOMAROS_RUN_DIR=/run/komaros
-ExecStart=/usr/bin/python3 /usr/lib/komaros/display.py
+ExecStart=/usr/lib/komaros/tty1.sh
 StandardInput=tty
 StandardOutput=tty
 TTYPath=/dev/tty1

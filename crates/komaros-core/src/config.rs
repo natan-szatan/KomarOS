@@ -189,6 +189,9 @@ pub struct UpdateConfig {
     pub keep_backups: u32,
     /// Base64 Ed25519 public key that signs update-manifest.json.
     pub public_key: String,
+    /// Optional release tag prefix (for example `server-v` for Server Edition).
+    /// Empty means all release tags are considered.
+    pub tag_prefix: String,
 }
 
 impl Default for Config {
@@ -510,6 +513,7 @@ impl Default for UpdateConfig {
             check_interval_hours: 24,
             keep_backups: 3,
             public_key: String::new(),
+            tag_prefix: String::new(),
         }
     }
 }
@@ -523,6 +527,7 @@ impl Config {
         let mut cfg: Config = toml::from_str(&raw)
             .map_err(|e| KomarError::Config(format!("invalid {}: {e}", path.display())))?;
         cfg.apply_env();
+        cfg.normalize_edition();
         cfg.validate()?;
         Ok(cfg)
     }
@@ -533,7 +538,18 @@ impl Config {
         } else {
             let mut cfg = Config::default();
             cfg.apply_env();
+            cfg.normalize_edition();
             Ok(cfg)
+        }
+    }
+
+    /// Server Edition releases use tags like `server-v0.3.4`; older configs
+    /// did not carry `updates.tag_prefix`, so infer it from the edition.
+    fn normalize_edition(&mut self) {
+        if self.edition.eq_ignore_ascii_case("server")
+            && self.updates.tag_prefix.trim().is_empty()
+        {
+            self.updates.tag_prefix = "server-v".into();
         }
     }
 
@@ -626,6 +642,7 @@ impl Config {
         let mut cfg = Config::default();
         cfg.edition = edition.as_str().to_string();
         cfg.apply_env();
+        cfg.normalize_edition();
         cfg.validate()?;
         cfg.save(&paths.config_file)?;
         Ok(cfg)
@@ -651,6 +668,15 @@ mod tests {
         let loaded = Config::load(&path).unwrap();
         assert_eq!(loaded.server.port, 9090);
         assert_eq!(loaded.version, CONFIG_VERSION);
+    }
+
+    #[test]
+    fn server_edition_infers_update_tag_prefix() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("server.toml");
+        std::fs::write(&path, "edition = \"server\"\n[updates]\nsource = \"github\"\n").unwrap();
+        let cfg = Config::load(&path).unwrap();
+        assert_eq!(cfg.updates.tag_prefix, "server-v");
     }
 
     #[test]

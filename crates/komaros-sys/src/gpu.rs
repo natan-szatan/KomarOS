@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::Duration;
 
 use komaros_core::resources::{GpuInfo, GpuVendor};
@@ -52,10 +53,25 @@ pub fn detect() -> GpuDetection {
         }
     }
 
-    // Mark the compute APIs we can prove are installed.
+    // Mark the compute APIs we can prove are installed. Vulkan is only claimed
+    // for GPUs that actually match a non-software Vulkan device; the presence
+    // of vulkaninfo alone (often with only llvmpipe) is not enough.
     let has_cuda_libs = command_exists("nvcc") || cfg!(windows) && command_exists("nvidia-smi");
     let has_rocm = std::path::Path::new("/opt/rocm").exists() || command_exists("hipcc");
-    let has_vulkan = command_exists("vulkaninfo");
+    let vulkan_names = vulkan_hardware_devices();
+    if command_exists("vulkaninfo") {
+        detection.probes.push("vulkaninfo".into());
+    }
+    if vulkan_names.is_empty() {
+        detection
+            .notes
+            .push("no hardware Vulkan device found (llvmpipe/software only or vulkaninfo missing)".into());
+    } else {
+        detection.notes.push(format!(
+            "hardware Vulkan devices: {}",
+            vulkan_names.join(", ")
+        ));
+    }
     for gpu in &mut detection.gpus {
         if gpu.compute_backends.is_empty() || gpu.compute_backends == ["none"] {
             let mut backends = vec![];
@@ -64,13 +80,16 @@ pub fn detect() -> GpuDetection {
                 GpuVendor::Amd if has_rocm => backends.push("rocm".to_string()),
                 _ => {}
             }
-            if has_vulkan {
-                backends.push("vulkan".to_string());
-            }
-            if backends.is_empty() {
-                backends.push("none".into());
-            }
             gpu.compute_backends = backends;
+        }
+        if vulkan_matches_gpu(gpu, &vulkan_names)
+            && !gpu.compute_backends.iter().any(|b| b == "vulkan")
+        {
+            gpu.compute_backends.push("vulkan".to_string());
+        }
+        gpu.compute_backends.retain(|b| !b.is_empty());
+        if gpu.compute_backends.is_empty() {
+            gpu.compute_backends.push("none".into());
         }
         if gpu.compute_backends.contains(&"cuda".to_string())
             && !has_cuda_libs
@@ -79,8 +98,113 @@ pub fn detect() -> GpuDetection {
             gpu.problem =
                 Some("nvidia-smi works but the CUDA runtime for llama.cpp was not verified".into());
         }
+        if gpu.compute_backends == ["none"] && gpu.problem.is_none() {
+            gpu.problem = Some(match gpu.vendor {
+                GpuVendor::Intel => {
+                    "no hardware Vulkan device matched this Intel GPU; install mesa-vulkan-drivers and firmware-intel-graphics".into()
+                }
+                GpuVendor::Amd => {
+                    "no usable Vulkan/ROCm device matched this AMD GPU; install firmware-amd-graphics and mesa-vulkan-drivers".into()
+                }
+                GpuVendor::Nvidia => {
+                    "NVIDIA GPU detected but no CUDA/Vulkan backend is usable".into()
+                }
+                _ => "no usable compute backend detected".into(),
+            });
+        }
     }
     detection
+}
+
+fn vulkan_hardware_devices() -> Vec<String> {
+    if !command_exists("vulkaninfo") {
+        return vec![];
+    }
+    let out = run_command("vulkaninfo", &["--summary"], Duration::from_secs(8));
+    if !out.success {
+        return vec![];
+    }
+    let mut names: Vec<String> = vec![];
+    for line in out.stdout.lines() {
+        let Some((_, rest)) = line.split_once("deviceName") else {
+            continue;
+        };
+        let Some((_, value)) = rest.split_once('=') else {
+            continue;
+        };
+        let name = value.trim();
+        if name.is_empty() {
+            continue;
+        }
+        let lower = name.to_ascii_lowercase();
+        if ["llvmpipe", "swiftshader", "lavapipe", "software", "null"]
+            .iter()
+            .any(|software| lower.contains(software))
+        {
+            continue;
+        }
+        if !names.iter().any(|existing| existing == name) {
+            names.push(name.to_string());
+        }
+    }
+    names
+}
+
+fn vulkan_matches_gpu(gpu: &GpuInfo, vulkan_names: &[String]) -> bool {
+    if vulkan_names.is_empty() {
+        return false;
+    }
+    let stop = [
+        "intel",
+        "amd",
+        "nvidia",
+        "corporation",
+        "advanced",
+        "micro",
+        "devices",
+        "inc",
+        "ati",
+        "graphics",
+        "controller",
+        "compatible",
+        "display",
+        "vga",
+        "3d",
+        "llc",
+        "technologies",
+        "radeon",
+        "geforce",
+        "series",
+    ];
+    let lower_name = gpu.name.to_ascii_lowercase();
+    let tokens: Vec<&str> = lower_name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|t| t.len() >= 2 && !stop.contains(t))
+        .collect();
+    if !tokens.is_empty()
+        && vulkan_names.iter().any(|device| {
+            let device_lower = device.to_ascii_lowercase();
+            tokens.iter().any(|token| device_lower.contains(token))
+        })
+    {
+        return true;
+    }
+    // Fallback for generic names: match by vendor only when exactly one
+    // hardware Vulkan device of that vendor is present.
+    let keys: &[&str] = match gpu.vendor {
+        GpuVendor::Intel => &["intel"],
+        GpuVendor::Amd => &["amd", "radeon", "ati"],
+        GpuVendor::Nvidia => &["nvidia", "geforce", "quadro"],
+        _ => return false,
+    };
+    let matching = vulkan_names
+        .iter()
+        .filter(|device| {
+            let device_lower = device.to_ascii_lowercase();
+            keys.iter().any(|key| device_lower.contains(key))
+        })
+        .count();
+    matching == 1
 }
 
 fn normalise(s: &str) -> String {
@@ -261,32 +385,29 @@ pub fn detect_from_os() -> Vec<GpuInfo> {
     }
     #[cfg(target_os = "linux")]
     {
-        let out = run_command("lspci", &["-mm"], Duration::from_secs(5));
+        let out = run_command("lspci", &["-D", "-mm"], Duration::from_secs(5));
         if out.success {
-            for (i, line) in out.stdout.lines().enumerate() {
-                let lower = line.to_ascii_lowercase();
-                if !(lower.contains("vga")
-                    || lower.contains("3d controller")
-                    || lower.contains("display"))
-                {
+            let drivers = lspci_drivers();
+            for (i, entry) in parse_lspci_entries(&out.stdout).into_iter().enumerate() {
+                if !is_gpu_class(&entry.class) {
                     continue;
                 }
-                let name = line.split('"').nth(3).unwrap_or("GPU").to_string();
-                let vendor = vendor_from_name(&name);
+                let short_vendor = short_vendor_name(&entry.vendor);
+                let name = compose_gpu_name(&short_vendor, &entry.device);
+                let vendor = vendor_from_name(&format!("{} {}", entry.vendor, entry.device));
+                let driver = drivers.get(&entry.slot).cloned().unwrap_or_default();
                 gpus.push(GpuInfo {
                     index: i as u32,
                     vendor,
                     name,
-                    driver_version: kernel_driver_for(&out.stdout, i).unwrap_or_default(),
-                    vram_total_mb: 0,
+                    driver_version: driver,
+                    vram_total_mb: read_vram_mb(&entry.slot),
                     vram_used_mb: 0,
                     utilisation_percent: 0.0,
                     temperature_c: None,
                     compute_capability: None,
                     compute_backends: vec![],
-                    problem: Some(
-                        "no vendor utility found (install nvidia-smi or rocm-smi)".into(),
-                    ),
+                    problem: None,
                 });
             }
         }
@@ -331,35 +452,124 @@ pub fn detect_from_os() -> Vec<GpuInfo> {
     gpus
 }
 
-#[cfg(target_os = "linux")]
-fn kernel_driver_for(_lspci: &str, _index: usize) -> Option<String> {
-    // `lspci -k` would be needed for the driver name; probing it separately
-    // keeps the main listing fast.
-    let out = run_command("lspci", &["-k"], Duration::from_secs(3));
-    if !out.success {
-        return None;
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LspciEntry {
+    slot: String,
+    class: String,
+    vendor: String,
+    device: String,
+}
+
+fn parse_lspci_entries(output: &str) -> Vec<LspciEntry> {
+    let mut entries = vec![];
+    for line in output.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let Some(first_quote) = line.find('"') else {
+            continue;
+        };
+        let slot = line[..first_quote].trim().to_string();
+        let fields: Vec<&str> = line
+            .split('"')
+            .enumerate()
+            .filter(|(index, _)| index % 2 == 1)
+            .map(|(_, value)| value)
+            .collect();
+        if fields.len() < 3 {
+            continue;
+        }
+        entries.push(LspciEntry {
+            slot,
+            class: fields[0].trim().to_string(),
+            vendor: fields[1].trim().to_string(),
+            device: fields[2].trim().to_string(),
+        });
     }
+    entries
+}
+
+fn parse_lspci_driver_output(output: &str) -> HashMap<String, String> {
+    let mut drivers = HashMap::new();
     let mut current = String::new();
-    for line in out.stdout.lines() {
-        if !line.starts_with(char::is_whitespace) && !line.contains("Kernel driver in use") {
-            if line.to_ascii_lowercase().contains("vga")
-                || line.to_ascii_lowercase().contains("3d controller")
-            {
-                current = line.to_string();
+    for line in output.lines() {
+        if !line.starts_with(char::is_whitespace) && !line.trim().is_empty() {
+            current = line
+                .split_whitespace()
+                .next()
+                .unwrap_or("")
+                .to_string();
+            continue;
+        }
+        if let Some((_, driver)) = line.split_once("Kernel driver in use:") {
+            if !current.is_empty() {
+                drivers.insert(current.clone(), driver.trim().to_string());
             }
         }
-        if line.contains("Kernel driver in use:") {
-            return Some(
-                line.split("Kernel driver in use:")
-                    .nth(1)
-                    .unwrap_or("")
-                    .trim()
-                    .to_string(),
-            );
-        }
-        let _ = &current;
     }
-    None
+    drivers
+}
+
+#[cfg(target_os = "linux")]
+fn lspci_drivers() -> HashMap<String, String> {
+    let out = run_command("lspci", &["-D", "-k"], Duration::from_secs(5));
+    if out.success {
+        parse_lspci_driver_output(&out.stdout)
+    } else {
+        HashMap::new()
+    }
+}
+
+fn is_gpu_class(class: &str) -> bool {
+    let lower = class.to_ascii_lowercase();
+    lower.contains("vga") || lower.contains("3d controller") || lower.contains("display")
+}
+
+fn short_vendor_name(vendor: &str) -> String {
+    let lower = vendor.to_ascii_lowercase();
+    if lower.contains("intel") {
+        "Intel".into()
+    } else if lower.contains("advanced micro devices")
+        || lower.contains("amd")
+        || lower.contains("ati")
+    {
+        "AMD".into()
+    } else if lower.contains("nvidia") {
+        "NVIDIA".into()
+    } else {
+        vendor.trim().to_string()
+    }
+}
+
+fn compose_gpu_name(short_vendor: &str, device: &str) -> String {
+    let device = device.trim();
+    if device.is_empty() {
+        return short_vendor.to_string();
+    }
+    let lower = device.to_ascii_lowercase();
+    if lower.starts_with("intel")
+        || lower.starts_with("amd")
+        || lower.starts_with("nvidia")
+        || lower.starts_with("radeon")
+        || lower.starts_with("geforce")
+    {
+        if lower.starts_with("radeon") && short_vendor == "AMD" {
+            return format!("AMD {device}");
+        }
+        return device.to_string();
+    }
+    format!("{short_vendor} {device}")
+}
+
+#[cfg(target_os = "linux")]
+fn read_vram_mb(slot: &str) -> u64 {
+    let path = format!("/sys/bus/pci/devices/{slot}/mem_info_vram_total");
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .map(|bytes| bytes / (1024 * 1024))
+        .unwrap_or(0)
 }
 
 fn vendor_from_name(name: &str) -> GpuVendor {
@@ -392,6 +602,59 @@ mod tests {
         assert_eq!(vendor_from_name("Intel Arc A770"), GpuVendor::Intel);
         assert_eq!(vendor_from_name("Apple M3 Max"), GpuVendor::Apple);
         assert_eq!(vendor_from_name("Matrox G200"), GpuVendor::Unknown);
+    }
+
+    #[test]
+    fn lspci_mm_parses_device_names_not_vendors() {
+        let sample = concat!(
+            "0000:00:02.0 \"VGA compatible controller\" \"Intel Corporation\" \"HD Graphics 5500\" -r09 \"Lenovo\" \"ThinkPad\"\n",
+            "0000:01:00.0 \"Display controller\" \"Advanced Micro Devices, Inc. [AMD/ATI]\" \"Radeon R5 M330\" -r01 \"Lenovo\" \"ThinkPad\"\n",
+            "0000:00:1f.3 \"Audio device\" \"Intel Corporation\" \"Broadwell-U Audio Controller\"\n"
+        );
+        let entries = parse_lspci_entries(sample);
+        assert_eq!(entries.len(), 3);
+        let gpus: Vec<_> = entries
+            .iter()
+            .filter(|entry| is_gpu_class(&entry.class))
+            .map(|entry| {
+                compose_gpu_name(&short_vendor_name(&entry.vendor), &entry.device)
+            })
+            .collect();
+        assert_eq!(
+            gpus,
+            vec!["Intel HD Graphics 5500", "AMD Radeon R5 M330"]
+        );
+        let drivers = parse_lspci_driver_output(
+            "0000:00:02.0 VGA compatible controller: Intel\n\tKernel driver in use: i915\n0000:01:00.0 Display controller: AMD\n\tKernel driver in use: radeon\n",
+        );
+        assert_eq!(drivers.get("0000:00:02.0").map(String::as_str), Some("i915"));
+        assert_eq!(drivers.get("0000:01:00.0").map(String::as_str), Some("radeon"));
+    }
+
+    #[test]
+    fn vulkan_matching_ignores_software_devices() {
+        let intel = GpuInfo {
+            name: "Intel HD Graphics 5500".into(),
+            vendor: GpuVendor::Intel,
+            ..GpuInfo::default()
+        };
+        let amd = GpuInfo {
+            name: "AMD Radeon R5 M330".into(),
+            vendor: GpuVendor::Amd,
+            ..GpuInfo::default()
+        };
+        assert!(vulkan_matches_gpu(
+            &intel,
+            &["Intel(R) HD Graphics 5500 (BDW GT2)".into()]
+        ));
+        assert!(!vulkan_matches_gpu(
+            &amd,
+            &["Intel(R) HD Graphics 5500 (BDW GT2)".into()]
+        ));
+        assert!(vulkan_matches_gpu(
+            &amd,
+            &["AMD Radeon R5 M330 (RADV OLAND)".into()]
+        ));
     }
 
     #[test]

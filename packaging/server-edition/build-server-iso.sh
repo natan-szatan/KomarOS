@@ -44,6 +44,7 @@ DEB_INSTALLER=$(ls -1 "$DEB_DIR"/komaros-installer_*.deb 2>/dev/null | head -n1 
 if [[ "$ALLOW_NO_MODEL" != "1" ]]; then
     [[ -f "$MODEL_DIR/$MODEL_NAME" ]] || { echo "error: $MODEL_DIR/$MODEL_NAME missing" >&2; exit 1; }
     [[ -x "$MODEL_DIR/llama/llama-server" ]] || { echo "error: $MODEL_DIR/llama/llama-server missing" >&2; exit 1; }
+    [[ -x "$MODEL_DIR/llama-vulkan/llama-server" ]] || { echo "error: $MODEL_DIR/llama-vulkan/llama-server missing (run packaging/model/build-llama-vulkan.sh)" >&2; exit 1; }
 fi
 
 mkdir -p "$OUT" "$BUILD/logs"
@@ -121,10 +122,11 @@ install -m 0644 "$ROOT/packaging/grub/theme.txt" "$inc/usr/share/komaros/grub-th
 printf '%s\n' "$VERSION" > "$inc/usr/share/komaros/VERSION"
 
 if [[ "$ALLOW_NO_MODEL" != "1" ]]; then
-    install -d "$inc/opt/komaros/models" "$inc/opt/komaros/llama"
+    install -d "$inc/opt/komaros/models" "$inc/opt/komaros/llama" "$inc/opt/komaros/llama-vulkan"
     install -m 0644 "$MODEL_DIR/$MODEL_NAME" "$inc/opt/komaros/models/$MODEL_NAME"
     cp -a "$MODEL_DIR/llama/." "$inc/opt/komaros/llama/"
-    chmod 0755 "$inc/opt/komaros/llama/llama-server"
+    cp -a "$MODEL_DIR/llama-vulkan/." "$inc/opt/komaros/llama-vulkan/"
+    chmod 0755 "$inc/opt/komaros/llama/llama-server" "$inc/opt/komaros/llama-vulkan/llama-server"
 fi
 
 if [[ "$TEST_MODE" == "1" ]]; then
