@@ -12,6 +12,7 @@ import json
 import os
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -23,6 +24,26 @@ def load_json(name):
         return json.loads((RUN / name).read_text(encoding="utf-8"))
     except Exception:
         return None
+
+
+def load_json_fresh(name, max_age=15):
+    try:
+        path = RUN / name
+        if time.time() - path.stat().st_mtime > max_age:
+            return None
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def pct_text(value):
+    try:
+        v = float(value)
+    except Exception:
+        return "?"
+    if v <= 1.0:
+        v *= 100.0
+    return f"{v:.0f}%"
 
 
 def load_abs(path):
@@ -126,10 +147,26 @@ def draw(stdscr):
     curses.init_pair(5, curses.COLOR_WHITE, -1)
     hostname = socket.gethostname()
     start = time.time()
+    try:
+        source_mtime = Path(__file__).stat().st_mtime
+    except OSError:
+        source_mtime = 0.0
     while True:
         ch = stdscr.getch()
         if ch in (ord("q"), ord("Q")):
             break
+        # Reload the panel after an in-place package update without killing a
+        # tty1 login shell (the updater intentionally leaves this unit alone).
+        try:
+            current_mtime = Path(__file__).stat().st_mtime
+        except OSError:
+            current_mtime = source_mtime
+        if source_mtime and current_mtime > source_mtime + 0.5:
+            try:
+                curses.endwin()
+            except Exception:
+                pass
+            os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])
         snap_raw = load_json("hardware-state.json")
         snap = snap_raw.get("snapshot") if snap_raw else None
         battery = load_json("battery-state.json")
@@ -137,6 +174,25 @@ def draw(stdscr):
         cpu_engine = load_json("ai-cpu-state.json") or {}
         gpu_agent = load_json("agents/gpu.json") or {}
         cpu_agent = load_json("agents/cpu.json") or {}
+        jobs_state = load_json_fresh("jobs-state.json") or {}
+        jobs_current = jobs_state.get("current")
+        if not isinstance(jobs_current, dict):
+            jobs_current = None
+            for backend_name, agent_state in (("gpu", gpu_agent), ("cpu", cpu_agent)):
+                if agent_state.get("current_task"):
+                    jobs_current = {
+                        "task": agent_state.get("current_task"),
+                        "backend": backend_name,
+                        "stage": agent_state.get("current_stage") or "?",
+                        "progress": agent_state.get("current_progress", 0),
+                    }
+                    break
+        jobs_queue = jobs_state.get("queue")
+        if jobs_queue is None:
+            jobs_queue = int(gpu_agent.get("queue", 0) or 0) + int(cpu_agent.get("queue", 0) or 0)
+        jobs_running = jobs_state.get("running")
+        if jobs_running is None:
+            jobs_running = int(bool(gpu_agent.get("current_task"))) + int(bool(cpu_agent.get("current_task")))
 
         stdscr.erase()
         max_y, max_x = stdscr.getmaxyx()
@@ -162,6 +218,28 @@ def draw(stdscr):
         ip, online = lan_ip(snap)
         line(f" Host: {hostname}   Uptime: {uptime}   Czas lokalny: {datetime.datetime.now().strftime('%H:%M:%S')}")
         line(f" Sieć LAN: {ip}   {'ONLINE' if online else 'OFFLINE'}", curses.color_pair(1 if online else 2))
+        line()
+
+        # Current task and queue are always shown near the top, independent of
+        # the per-engine blocks, so they remain visible at a glance.
+        line(" ZADANIA / KOLEJKA", curses.color_pair(4) | curses.A_BOLD)
+        if jobs_current:
+            task = str(jobs_current.get("task") or "?")
+            backend_label = str(jobs_current.get("backend") or "?").upper()
+            stage = str(jobs_current.get("stage") or "?")
+            line(
+                f"  aktualne: {task}  [{backend_label} | {stage} | {pct_text(jobs_current.get('progress'))}]",
+                curses.color_pair(3) | curses.A_BOLD,
+            )
+        else:
+            line("  aktualne: brak")
+        line(f"  kolejka: {jobs_queue} oczekujących | w toku: {jobs_running}")
+        queued_jobs = jobs_state.get("queued_jobs") or []
+        if queued_jobs:
+            first = queued_jobs[0] if isinstance(queued_jobs[0], dict) else {}
+            next_task = first.get("task") or first.get("id") or "?"
+            extra = f" (+{len(queued_jobs) - 1})" if len(queued_jobs) > 1 else ""
+            line(f"  następne: {next_task}{extra}")
         line()
 
         # Battery block
@@ -219,9 +297,22 @@ def draw(stdscr):
             else:
                 cpu = snap.get("cpu", {}) if snap else {}
                 line(f"  CPU: {cpu.get('usage_percent', 0):.0f}% | wątki: {cpu.get('logical_cores', '?')} | temperatura: {cpu.get('temperature_c') or 'n/a'} C")
-            task = agent.get("current_task") or "brak"
-            queue = agent.get("queue", 0)
-            line(f"  zadanie: {task} | kolejka: {queue}")
+            per_backend = (jobs_state.get("by_backend") or {}).get("gpu" if is_gpu else "cpu") or {}
+            task = agent.get("current_task") or per_backend.get("current_task") or "brak"
+            queue = agent.get("queue")
+            if queue is None:
+                queue = per_backend.get("queue", 0)
+            current_job = agent.get("current_job") or per_backend.get("current_job") or ""
+            stage = agent.get("current_stage") or per_backend.get("current_stage") or ""
+            progress = agent.get("current_progress")
+            if progress is None:
+                progress = per_backend.get("current_progress", 0)
+            line(f"  zadanie: {task} | kolejka: {queue}", curses.color_pair(1 if current_job else 0))
+            if current_job:
+                line(
+                    f"  etap: {stage or '?'} | postęp: {pct_text(progress)} | job: {current_job}",
+                    curses.color_pair(3),
+                )
             line()
 
         engine_block("AGENT GPU", gpu_engine, gpu_agent, True)

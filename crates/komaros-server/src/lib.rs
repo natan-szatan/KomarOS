@@ -3,6 +3,7 @@
 pub mod auth;
 pub mod battery;
 pub mod error;
+pub mod job_monitor;
 pub mod routes;
 pub mod state;
 pub mod web;
@@ -331,6 +332,10 @@ fn v1_routes(state: Arc<AppState>) -> Router<Arc<AppState>> {
 
 /// Bind and serve until Ctrl+C / SIGTERM. Shared by `komarosd` and `komaros serve`.
 pub async fn serve(state: Arc<AppState>) -> std::io::Result<()> {
+    let monitor_state = state.clone();
+    tokio::spawn(async move {
+        job_monitor::writer_loop(monitor_state).await;
+    });
     let config = state.config_snapshot();
     let mut bind = config.server.bind.clone();
     if config.server.tailscale_bind && (bind == "127.0.0.1" || bind == "localhost") {

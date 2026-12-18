@@ -42,6 +42,17 @@ Files:
 
 Missing sensors are returned as `null`/unavailable, never as fabricated values.
 
+## TTY monitor: task queue and current task
+
+The tty1 panel shows a `ZADANIA / KOLEJKA` block near the top (current task,
+backend/stage/progress, queue size, running count and the next queued task) and
+per-agent blocks with `zadanie`, `kolejka`, stage/progress and job id. Data
+comes from `/run/komaros/jobs-state.json` (written by the API every second) and
+`/run/komaros/agents/{cpu,gpu}.json` heartbeats. `/api/v1/agents`,
+`/v1/system/status` and the web Dashboard/Tasks pages expose the same live
+queue data. Jobs left active by a previous API process are marked failed on
+startup (`interrupted by service restart`).
+
 ## Resource budget for 8 GB RAM
 
 | Component | Limit |

@@ -44,6 +44,9 @@ pub struct AppState {
     pub power: Mutex<PowerManager>,
     pub hardware: Mutex<Option<(Instant, ResourceSnapshot)>>,
     pub cancelled_jobs: Mutex<HashSet<String>>,
+    /// Limits how many `/v1/agents/run` jobs execute at once; further jobs
+    /// wait in the persistent `queued` state so the queue is real and visible.
+    pub agent_job_slots: Arc<tokio::sync::Semaphore>,
     pub rate: Mutex<HashMap<String, (Instant, u32)>>,
     pub started_at: Instant,
     pub model_cache: Mutex<Option<(Instant, Vec<komaros_ai::ModelInfo>)>>,
@@ -53,6 +56,19 @@ impl AppState {
     pub fn load(paths: AppPaths, config: Config) -> Result<Self> {
         paths.ensure()?;
         let store = Arc::new(Store::open(&paths.db_file)?);
+        // Jobs left queued/running by a previous API process have no worker to
+        // run them; mark them failed so the monitor does not show a phantom
+        // task or a permanently growing queue after a restart.
+        for job in store.list_jobs(None, 500).unwrap_or_default() {
+            if matches!(job.status.as_str(), "queued" | "running" | "cancelling") {
+                let _ = store.job_finished(
+                    &job.id,
+                    "failed",
+                    "",
+                    Some("interrupted by service restart"),
+                );
+            }
+        }
         let secrets = Arc::new(SecretStore::open(&paths.home)?);
         let file_audit = FileAudit::new(paths.logs_dir.join("audit.jsonl"))?;
         let audit: Arc<dyn AuditSink> = Arc::new(FanoutAudit::new(vec![
@@ -68,6 +84,7 @@ impl AppState {
         ));
         let memory = Arc::new(MemoryFacade::new(store.clone()));
         let power = PowerManager::new(komaros_sys::Thresholds::from(&config.power));
+        let job_slots = config.agents.max_parallel.max(1);
         let state = Self {
             edition: ProductEdition::detect(),
             paths: paths.clone(),
@@ -86,6 +103,7 @@ impl AppState {
             power: Mutex::new(power),
             hardware: Mutex::new(None),
             cancelled_jobs: Mutex::new(HashSet::new()),
+            agent_job_slots: Arc::new(tokio::sync::Semaphore::new(job_slots)),
             rate: Mutex::new(HashMap::new()),
             started_at: Instant::now(),
             model_cache: Mutex::new(None),

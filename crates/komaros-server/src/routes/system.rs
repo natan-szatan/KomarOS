@@ -32,7 +32,11 @@ pub async fn status(
     let snapshot = state.snapshot();
     let backends = state.registry.cached_statuses();
     let jobs = state.store.list_jobs(None, 200)?;
-    let running = jobs.iter().filter(|j| j.status == "running").count();
+    let job_snapshot = crate::job_monitor::build_snapshot(&state);
+    let running = jobs
+        .iter()
+        .filter(|j| j.status == "running" || j.status == "cancelling")
+        .count();
     let queued = jobs.iter().filter(|j| j.status == "queued").count();
     let power = state.power.lock().unwrap_or_else(|e| e.into_inner());
     let db_ok = state.store.health().is_ok();
@@ -63,7 +67,14 @@ pub async fn status(
         "battery": snapshot.battery,
         "network": snapshot.network,
         "backends": backends,
-        "jobs": { "running": running, "queued": queued, "total": jobs.len() },
+        "jobs": {
+            "running": running,
+            "queued": queued,
+            "total": jobs.len(),
+            "current_task": job_snapshot.get("current_task").cloned().unwrap_or(json!("")),
+            "current": job_snapshot.get("current").cloned().unwrap_or(serde_json::Value::Null),
+            "by_backend": job_snapshot.get("by_backend").cloned().unwrap_or(json!({})),
+        },
         "power": {
             "profile": power.profile(),
             "battery": power.last_battery(),

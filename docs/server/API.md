@@ -46,7 +46,14 @@ All values come from live `sysinfo`/`/sys`/`/proc` and vendor probes.
 ## Agents
 
 `GET /api/v1/agents`, `/agents/gpu`, `/agents/cpu`, `/agents/tasks`,
-`POST /api/v1/agents/{gpu,cpu}/{start,stop}`.
+`POST /api/v1/agents/{gpu,cpu}/{start,stop}`. Agent responses include the live
+`queue`, `running`, `current_task`, `current_job`, `current_stage` and
+`current_progress` fields computed from the jobs table; `/agents/tasks` also
+returns the queue snapshot. `POST /v1/agents/run` accepts `agents` (array of
+roles), `agent` or `team` compatibility fields, and optional
+`backend: "cpu"|"gpu"` (otherwise the model prefix or `ai.default_backend`
+selects the engine). `/v1/system/status` includes `jobs.current_task` and
+`jobs.by_backend` for monitors and dashboards.
 
 ## Files
 
