@@ -181,6 +181,47 @@ anything, by design.
   `objdump`/binary inspection of `komaros` and `komarosd` shows a maximum
   requirement of `GLIBC_2.34`, compatible with bookworm.
 
+## KomarOS Server Edition 0.3.8 (2026-12-18, pre-release)
+
+- **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.8>
+  with `KomarOS-Server-x86_64.iso` (2,084,864,000 bytes, SHA-256
+  `05a4b8fe0df24012e72c8daac0b6a5d3909cd006f55c9415cd6e1238906548cf`),
+  `komaros_0.3.8_amd64.deb` (46,454,742 bytes, SHA-256
+  `6880631e34fb129eca45cf43b4ffe2c4e5003eb5c5aed7289949bb178e2aa8fd`),
+  `komaros-installer_0.3.8_amd64.deb` (292,494 bytes), mutable `manifest.json`,
+  `SHA256SUMS`, signed `update-manifest.json` (8599 bytes) and `.sig` (89 bytes).
+  PR #52 merged; workflow `50236515688` succeeded.
+- **TTY monitor crash fixed:** `display.py` shadowed the new `pct_text` helper
+  with the battery local variable when a task became active, raising
+  `UnboundLocalError` and dropping tty1 to login. Renamed to `format_pct`.
+  Live verified on 0.3.8 with an active task and a second queued job: the panel
+  stayed open showing `ZADANIA / KOLEJKA` current task, queue=1, next task,
+  per-agent task/queue/stage/progress/job id, and `system aktualny (0.3.8)`.
+  In-place update 0.3.7 -> 0.3.8 succeeded (signature and SHA-256 verified,
+  health ok, version `0.3.8`, backup `update-20261218T081950Z`).
+
+## KomarOS Server Edition 0.3.7 (2026-12-18, pre-release)
+
+- **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.7>
+  with `KomarOS-Server-x86_64.iso` (2,084,864,000 bytes, SHA-256
+  `ccf37fe37532597c321922f51c0bfa457caab568668d8bd610e07f3c8ae49d90`),
+  `komaros_0.3.7_amd64.deb` (46,454,272 bytes, SHA-256
+  `9abd2207bcc63d8a2895b4cc66fb220bc37bc78e6e9f9db96d7825856e76b6ed`),
+  `komaros-installer_0.3.7_amd64.deb` (292,482 bytes), `manifest.json`,
+  `SHA256SUMS`, signed `update-manifest.json` (8597 bytes) and `.sig`.
+  PR #51 merged; workflow `50233051445` succeeded.
+- **Real monitor queue/current task and job queue:** API publishes
+  `/run/komaros/jobs-state.json` every second; agent workers merge per-backend
+  queue/current task/stage/progress into `/run/komaros/agents/{cpu,gpu}.json`;
+  tty1 panel shows a prominent `ZADANIA / KOLEJKA` block; `/api/v1/agents`,
+  `/v1/system/status`, `/api/v1/system` and `/api/v1/agents/tasks` expose live
+  queue/current task data; `/v1/agents/run` now queues jobs when the
+  `agents.max_parallel` slots are busy (one on Server default); web Dashboard
+  and Tasks show the task text and the Agents form sends `agents` correctly.
+  Live update 0.3.6 -> 0.3.7 succeeded (backup
+  `update-20261218T075325Z`); queue test showed current task + queue 1 in API,
+  jobs-state and CPU heartbeat.
+
 ## KomarOS Server Edition 0.3.6 (2026-12-18, pre-release)
 
 - **Published:** <https://github.com/natan-szatan/KomarOS/releases/tag/server-v0.3.6>
