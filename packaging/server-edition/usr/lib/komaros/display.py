@@ -36,7 +36,7 @@ def load_json_fresh(name, max_age=15):
         return None
 
 
-def pct_text(value):
+def format_pct(value):
     try:
         v = float(value)
     except Exception:
@@ -228,7 +228,7 @@ def draw(stdscr):
             backend_label = str(jobs_current.get("backend") or "?").upper()
             stage = str(jobs_current.get("stage") or "?")
             line(
-                f"  aktualne: {task}  [{backend_label} | {stage} | {pct_text(jobs_current.get('progress'))}]",
+                f"  aktualne: {task}  [{backend_label} | {stage} | {format_pct(jobs_current.get('progress'))}]",
                 curses.color_pair(3) | curses.A_BOLD,
             )
         else:
@@ -310,7 +310,7 @@ def draw(stdscr):
             line(f"  zadanie: {task} | kolejka: {queue}", curses.color_pair(1 if current_job else 0))
             if current_job:
                 line(
-                    f"  etap: {stage or '?'} | postęp: {pct_text(progress)} | job: {current_job}",
+                    f"  etap: {stage or '?'} | postęp: {format_pct(progress)} | job: {current_job}",
                     curses.color_pair(3),
                 )
             line()

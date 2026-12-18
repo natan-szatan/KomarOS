@@ -4,6 +4,18 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.3.8] - 2026-12-18
+
+### Fixed
+
+- **TTY monitor stayed open while a task was active:** the new task/queue
+  block called a helper named `pct_text`, but the battery block defined a local
+  variable with the same name, causing `UnboundLocalError` on the first active
+  task and exiting `display.py` to the tty1 login prompt. Renamed the helper to
+  `format_pct`; the panel now stays up and shows the current task, queue,
+  stage/progress and next queued task. Verified live with an active job and a
+  second queued job.
+
 ## [0.3.7] - 2026-12-18
 
 ### Fixed
