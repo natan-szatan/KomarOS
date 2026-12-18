@@ -207,6 +207,15 @@ pub struct RunRequest {
     pub model: Option<String>,
     #[serde(default)]
     pub agents: Vec<String>,
+    /// Compatibility with the panel's single-agent selector.
+    #[serde(default)]
+    pub agent: Option<String>,
+    /// Compatibility with the panel's team selector.
+    #[serde(default)]
+    pub team: Option<Vec<String>>,
+    /// Optional explicit engine backend: "cpu" or "gpu".
+    #[serde(default)]
+    pub backend: Option<String>,
     #[serde(default)]
     pub level: Option<String>,
     #[serde(default)]
@@ -288,23 +297,43 @@ pub async fn run(
             "no model configured for the agents".into(),
         )));
     }
+    let requested_agents = if !body.agents.is_empty() {
+        body.agents.clone()
+    } else if let Some(team) = body.team.as_ref() {
+        team.clone()
+    } else if let Some(agent) = body.agent.as_ref() {
+        vec![agent.clone()]
+    } else {
+        Vec::new()
+    };
+    let agent_label = requested_agents
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "orchestrator".into());
+    let job_backend = match body
+        .backend
+        .as_deref()
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("gpu") => "gpu".to_string(),
+        Some("cpu") => "cpu".to_string(),
+        _ => crate::job_monitor::backend_for_model(&model, &config.ai.default_backend),
+    };
     let job_id = ids::new_job_id();
     let job = JobRecord {
         id: job_id.clone(),
         kind: "agent_task".into(),
         status: "queued".into(),
         priority: 5,
-        agent: body
-            .agents
-            .first()
-            .cloned()
-            .unwrap_or_else(|| "orchestrator".into()),
+        agent: agent_label,
         session: body.session.clone().unwrap_or_default(),
         parent: None,
         input: json!({
-            "task": body.task,
+            "task": body.task.clone(),
             "model": model,
-            "agents": body.agents,
+            "agents": requested_agents.clone(),
+            "backend": job_backend.clone(),
             "level": level.as_str(),
             "workspace": body.workspace,
             "run_tests": body.run_tests,
@@ -318,11 +347,12 @@ pub async fn run(
         finished_at: None,
     };
     state.store.create_job(&job)?;
+    crate::job_monitor::write_snapshot(&state);
 
     let state_bg: Arc<crate::state::AppState> = state.clone();
     let job_id_bg = job_id.clone();
     let task = body.task.clone();
-    let agents = body.agents.clone();
+    let agents = requested_agents;
     let workspace = body.workspace.clone();
     let run_tests = body.run_tests;
     let max_steps = body.max_steps.unwrap_or(6);
@@ -331,7 +361,32 @@ pub async fn run(
     let principal_name = principal.name.clone();
 
     tokio::spawn(async move {
+        let slots = state_bg.agent_job_slots.clone();
+        let _permit = match slots.acquire_owned().await {
+            Ok(permit) => permit,
+            Err(_) => {
+                let _ = state_bg.store.job_finished(
+                    &job_id_bg,
+                    "failed",
+                    "",
+                    Some("job queue is closed"),
+                );
+                crate::job_monitor::write_snapshot(&state_bg);
+                return;
+            }
+        };
+        if state_bg.is_cancelled(&job_id_bg) {
+            let _ = state_bg.store.job_finished(
+                &job_id_bg,
+                "cancelled",
+                "",
+                Some("cancelled before start"),
+            );
+            crate::job_monitor::write_snapshot(&state_bg);
+            return;
+        }
         let _ = state_bg.store.job_started(&job_id_bg);
+        crate::job_monitor::write_snapshot(&state_bg);
         let _ = state_bg.store.add_job_event(
             &job_id_bg,
             "start",
@@ -343,18 +398,9 @@ pub async fn run(
                 agent: "orchestrator".into(),
                 job: job_id_bg.clone(),
             });
-        if state_bg.is_cancelled(&job_id_bg) {
-            let _ = state_bg.store.job_finished(
-                &job_id_bg,
-                "cancelled",
-                "",
-                Some("cancelled before start"),
-            );
-            return;
-        }
         let brain = Arc::new(RegistryBrain::new(
             state_bg.registry.clone(),
-            state_bg.config_snapshot().ai.default_backend,
+            job_backend.clone(),
         ));
         let skills =
             komaros_agents::skills::discover(&state_bg.paths.skills_dir).unwrap_or_default();
@@ -395,6 +441,7 @@ pub async fn run(
                     &markdown,
                     None,
                 );
+                crate::job_monitor::write_snapshot(&state_bg);
                 let _ = state_bg.store.record_usage(
                     &model_for_task,
                     "agents",
@@ -429,6 +476,7 @@ pub async fn run(
                 let _ = state_bg
                     .store
                     .job_finished(&job_id_bg, "failed", "", Some(&e.to_string()));
+                crate::job_monitor::write_snapshot(&state_bg);
                 state_bg
                     .events
                     .publish(komaros_core::events::SystemEvent::AgentFinished {

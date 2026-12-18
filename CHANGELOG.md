@@ -4,6 +4,34 @@ All notable changes to KomarOS are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 semantic versioning once a stable release exists.
 
+## [0.3.7] - 2026-12-18
+
+### Fixed
+
+- **Server monitor now shows the real task queue and current task:** the API
+  publishes `/run/komaros/jobs-state.json` every second from the SQLite jobs
+  table, including queued/running jobs, per-backend (`cpu`/`gpu`) queue size,
+  current job, task text, stage and progress. The agent workers merge that data
+  into `/run/komaros/agents/{cpu,gpu}.json` heartbeats (and read the real engine
+  model name instead of a hard-coded one). The tty1 panel (`display.py`) adds a
+  prominent `ZADANIA / KOLEJKA` block near the top with the current task,
+  queue size, running count and next queued task; each AGENT block shows its
+  task, queue, stage, progress and job id. The panel reloads itself after an
+  in-place package update without restarting a tty1 login.
+- **Real queueing for agent tasks:** `POST /v1/agents/run` jobs remain in the
+  `queued` state while the configurable `agents.max_parallel` execution slots
+  are busy (one on the Server default), then start in order; the queue is
+  visible in the monitor, `/api/v1/agents`, `/v1/system/status`,
+  `/api/v1/system` and `/api/v1/agents/tasks`. Jobs left queued/running by a
+  previous API process are marked failed with `interrupted by service restart`
+  on startup so stale work never appears permanently in the queue.
+- **API/web consistency:** `/api/v1/agents` exposes `queue`, `running`,
+  `current_task`, `current_job`, `current_stage`, `current_progress` and jobs;
+  the web Dashboard shows the current task in the queue card; the Tasks table
+  shows the task text; the Agents form now sends the selected agent/team in the
+  `agents` field the API expects (the API also accepts `agent`/`team` and an
+  optional `backend: "cpu"|"gpu"`).
+
 ## [0.3.6] - 2026-12-18
 
 ### Fixed

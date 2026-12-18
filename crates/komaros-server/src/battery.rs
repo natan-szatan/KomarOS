@@ -14,7 +14,7 @@ use komaros_sys::server_power::{
     BatteryPolicy, BatteryReading,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{json, Value};
 use tokio::sync::Mutex;
 
 fn run_dir() -> PathBuf {
@@ -445,13 +445,51 @@ pub async fn run_agent_worker(backend: &str) -> Result<(), KomarError> {
     let dir = run.join("agents");
     std::fs::create_dir_all(&dir)?;
     let path = dir.join(format!("{backend}.json"));
-    let model = match backend {
-        "gpu" => "qwen2.5-1.5b-instruct",
-        _ => "qwen2.5-1.5b-instruct",
-    };
     tracing::info!(backend, "agent worker starting");
     let mut started = std::time::Instant::now();
     loop {
+        let engine_state =
+            crate::job_monitor::read_json_file(&run.join(format!("ai-{backend}-state.json")));
+        let model = engine_state
+            .as_ref()
+            .and_then(|s| s.get("model"))
+            .and_then(Value::as_str)
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or("qwen3-1.7b-instruct");
+        let snapshot = crate::job_monitor::read_snapshot_fresh(Duration::from_secs(15));
+        let per_backend = snapshot
+            .as_ref()
+            .and_then(|s| s.get("by_backend"))
+            .and_then(|b| b.get(backend));
+        let queue = per_backend
+            .and_then(|b| b.get("queue"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let running_jobs = per_backend
+            .and_then(|b| b.get("running"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let current_task = per_backend
+            .and_then(|b| b.get("current_task"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let current_job = per_backend
+            .and_then(|b| b.get("current_job"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let current_stage = per_backend
+            .and_then(|b| b.get("current_stage"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let current_progress = per_backend
+            .and_then(|b| b.get("current_progress"))
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        let global_queue = snapshot
+            .as_ref()
+            .and_then(|s| s.get("queue"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
         let state = json!({
             "backend": backend,
             "status": "running",
@@ -459,7 +497,13 @@ pub async fn run_agent_worker(backend: &str) -> Result<(), KomarError> {
             "pid": std::process::id(),
             "uptime_secs": started.elapsed().as_secs(),
             "updated_at": chrono::Utc::now().to_rfc3339(),
-            "queue": 0,
+            "queue": queue,
+            "running": running_jobs,
+            "current_task": current_task,
+            "current_job": current_job,
+            "current_stage": current_stage,
+            "current_progress": current_progress,
+            "global_queue": global_queue,
         });
         if let Ok(bytes) = serde_json::to_vec_pretty(&state) {
             let _ = write_atomic(&path, &bytes);

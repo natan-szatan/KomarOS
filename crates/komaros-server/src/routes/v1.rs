@@ -360,6 +360,7 @@ pub async fn system_status(
             "cpu": cpu_engine_state(),
             "gpu": gpu_engine_state(),
         },
+        "jobs": crate::job_monitor::build_snapshot(&state),
         "taken_at": snap.taken_at,
     })))
 }
@@ -640,7 +641,7 @@ fn systemctl_active(unit: &str) -> bool {
         == "active"
 }
 
-fn agent_status(backend: &str) -> Value {
+fn agent_status(state: &SharedState, backend: &str) -> Value {
     let unit = format!("komaros-agent-{backend}.service");
     let active = systemctl_active(&unit);
     let heartbeat_path = run_dir().join("agents").join(format!("{backend}.json"));
@@ -652,15 +653,17 @@ fn agent_status(backend: &str) -> Value {
         gpu_engine_state()
             .get("model")
             .and_then(Value::as_str)
-            .unwrap_or("qwen2.5-1.5b-instruct")
+            .unwrap_or("qwen3-1.7b-instruct")
             .to_string()
     } else {
         cpu_engine_state()
             .get("model")
             .and_then(Value::as_str)
-            .unwrap_or("qwen2.5-1.5b-instruct")
+            .unwrap_or("qwen3-1.7b-instruct")
             .to_string()
     };
+    let jobs = crate::job_monitor::backend_snapshot(state, backend);
+    let field = |key: &str, default: Value| jobs.get(key).cloned().unwrap_or(default);
     json!({
         "agent": backend,
         "service": unit,
@@ -668,31 +671,47 @@ fn agent_status(backend: &str) -> Value {
         "active": active,
         "model": model,
         "heartbeat": heartbeat,
-        "queue": heartbeat.get("queue").cloned().unwrap_or(json!(0)),
+        "queue": field("queue", json!(0)),
+        "running": field("running", json!(0)),
+        "current_task": field("current_task", json!("")),
+        "current_job": field("current_job", json!("")),
+        "current_stage": field("current_stage", json!("")),
+        "current_progress": field("current_progress", json!(0.0)),
+        "jobs": jobs,
         "engine": if backend == "gpu" { gpu_engine_state() } else { cpu_engine_state() },
     })
 }
 
 /// GET /api/v1/agents
-pub async fn agents_all(_principal: Principal) -> ApiResult<Json<Value>> {
+pub async fn agents_all(
+    State(state): State<SharedState>,
+    _principal: Principal,
+) -> ApiResult<Json<Value>> {
     Ok(Json(json!({
-        "agents": [agent_status("gpu"), agent_status("cpu")]
+        "agents": [agent_status(&state, "gpu"), agent_status(&state, "cpu")]
     })))
 }
 
 /// GET /api/v1/agents/gpu
-pub async fn agent_gpu(_principal: Principal) -> ApiResult<Json<Value>> {
-    Ok(Json(agent_status("gpu")))
+pub async fn agent_gpu(
+    State(state): State<SharedState>,
+    _principal: Principal,
+) -> ApiResult<Json<Value>> {
+    Ok(Json(agent_status(&state, "gpu")))
 }
 
 /// GET /api/v1/agents/cpu
-pub async fn agent_cpu(_principal: Principal) -> ApiResult<Json<Value>> {
-    Ok(Json(agent_status("cpu")))
+pub async fn agent_cpu(
+    State(state): State<SharedState>,
+    _principal: Principal,
+) -> ApiResult<Json<Value>> {
+    Ok(Json(agent_status(&state, "cpu")))
 }
 
 /// GET /api/v1/agents/{backend}
 pub async fn agent_one(
     Path(backend): Path<String>,
+    State(state): State<SharedState>,
     _principal: Principal,
 ) -> ApiResult<Json<Value>> {
     if backend != "gpu" && backend != "cpu" {
@@ -700,7 +719,7 @@ pub async fn agent_one(
             "agent {backend}; use gpu or cpu"
         ))));
     }
-    Ok(Json(agent_status(&backend)))
+    Ok(Json(agent_status(&state, &backend)))
 }
 
 /// GET /api/v1/agents/tasks
@@ -709,10 +728,18 @@ pub async fn agents_tasks(
     _principal: Principal,
 ) -> ApiResult<Json<Value>> {
     let jobs = state.store.list_jobs(None, 200)?;
-    Ok(Json(json!({ "tasks": jobs })))
+    let snapshot = crate::job_monitor::build_snapshot(&state);
+    Ok(Json(json!({
+        "tasks": jobs,
+        "queue": snapshot.get("queue").cloned().unwrap_or(json!(0)),
+        "running": snapshot.get("running").cloned().unwrap_or(json!(0)),
+        "current": snapshot.get("current").cloned().unwrap_or(Value::Null),
+        "current_task": snapshot.get("current_task").cloned().unwrap_or(json!("")),
+        "by_backend": snapshot.get("by_backend").cloned().unwrap_or(json!({})),
+    })))
 }
 
-async fn agent_control(backend: &str, action: &str) -> ApiResult<Json<Value>> {
+async fn agent_control(state: &SharedState, backend: &str, action: &str) -> ApiResult<Json<Value>> {
     if backend != "gpu" && backend != "cpu" {
         return Err(ApiError(KomarError::NotFound(format!(
             "agent {backend}; use gpu or cpu"
@@ -736,21 +763,33 @@ async fn agent_control(backend: &str, action: &str) -> ApiResult<Json<Value>> {
         "service": unit,
         "ok": out.success,
         "detail": out.stderr.trim(),
-        "status": agent_status(backend),
+        "status": agent_status(state, backend),
     })))
 }
 
-pub async fn agent_gpu_start(_p: Principal) -> ApiResult<Json<Value>> {
-    agent_control("gpu", "start").await
+pub async fn agent_gpu_start(
+    State(state): State<SharedState>,
+    _p: Principal,
+) -> ApiResult<Json<Value>> {
+    agent_control(&state, "gpu", "start").await
 }
-pub async fn agent_gpu_stop(_p: Principal) -> ApiResult<Json<Value>> {
-    agent_control("gpu", "stop").await
+pub async fn agent_gpu_stop(
+    State(state): State<SharedState>,
+    _p: Principal,
+) -> ApiResult<Json<Value>> {
+    agent_control(&state, "gpu", "stop").await
 }
-pub async fn agent_cpu_start(_p: Principal) -> ApiResult<Json<Value>> {
-    agent_control("cpu", "start").await
+pub async fn agent_cpu_start(
+    State(state): State<SharedState>,
+    _p: Principal,
+) -> ApiResult<Json<Value>> {
+    agent_control(&state, "cpu", "start").await
 }
-pub async fn agent_cpu_stop(_p: Principal) -> ApiResult<Json<Value>> {
-    agent_control("cpu", "stop").await
+pub async fn agent_cpu_stop(
+    State(state): State<SharedState>,
+    _p: Principal,
+) -> ApiResult<Json<Value>> {
+    agent_control(&state, "cpu", "stop").await
 }
 
 // ---------------------------------------------------------------- files API
@@ -1019,7 +1058,7 @@ Autoryzacja: nagłówek <code>Authorization: Bearer &lt;token&gt;</code>. Token 
 <tr><td>POST</td><td>/api/v1/images/generate</td><td>UNSUPPORTED_CAPABILITY na tym sprzęcie</td></tr>
 <tr><td>GET</td><td>/api/v1/system/*</td><td>System, CPU, RAM, GPU, temperatury, storage, sieć</td></tr>
 <tr><td>GET/POST</td><td>/api/v1/battery*</td><td>Bateria, polityka, akcje, zdarzenia, WebSocket</td></tr>
-<tr><td>GET/POST</td><td>/api/v1/agents/*</td><td>Dwa niezależne agenty GPU i CPU</td></tr>
+<tr><td>GET/POST</td><td>/api/v1/agents/*</td><td>Dwa niezależne agenty GPU i CPU (status, kolejka, aktualne zadanie)</td></tr>
 <tr><td>POST/GET/DELETE</td><td>/api/v1/files/*</td><td>Upload, metadane, usuwanie plików</td></tr>
 <tr><td>POST/GET</td><td>/api/v1/code/*</td><td>Sandbox bubblewrap, uruchamianie i testy</td></tr>
 <tr><td>GET/POST</td><td>/api/v1/tools*</td><td>Katalog narzędzi, instalacja, uruchamianie</td></tr>

@@ -99,6 +99,10 @@ async fn main() {
     );
     info!(%addr, edition = state.edition.as_str(), "KomarOS daemon starting");
 
+    let monitor_state = state.clone();
+    tokio::spawn(async move {
+        komaros_server::job_monitor::writer_loop(monitor_state).await;
+    });
     let app = komaros_server::app(state.clone());
     let server = axum::serve(listener, app).with_graceful_shutdown(shutdown_signal());
     if let Err(e) = server.await {

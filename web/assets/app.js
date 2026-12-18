@@ -823,13 +823,28 @@ function normalizeJobs(status) {
   const raw = status.jobs ?? status.queue ?? {};
   if (Array.isArray(raw)) {
     const count = (names) => raw.filter((j) => names.includes(String(j.status || "").toLowerCase())).length;
-    return { queued: count(["queued", "pending"]), running: count(["running", "active"]), done: count(["done", "completed", "success"]), failed: count(["failed", "error", "cancelled"]), list: raw };
+    const current = raw.find((j) => ["running", "active"].includes(String(j.status || "").toLowerCase())) || null;
+    return {
+      queued: count(["queued", "pending"]),
+      running: count(["running", "active"]),
+      done: count(["done", "completed", "success"]),
+      failed: count(["failed", "error", "cancelled"]),
+      current_task: current?.task || current?.input?.task || "",
+      current_backend: current?.backend || "",
+      current_stage: current?.stage || "",
+      list: raw,
+    };
   }
+  const current = raw.current && typeof raw.current === "object" ? raw.current : null;
   return {
     queued: toNum(raw.queued ?? raw.pending, toNum(status.queued_jobs, 0)),
     running: toNum(raw.running ?? raw.active, toNum(status.running_jobs, 0)),
     done: toNum(raw.done ?? raw.completed, 0),
     failed: toNum(raw.failed ?? raw.errors, 0),
+    current_task: raw.current_task || current?.task || "",
+    current_backend: raw.current_backend || current?.backend || "",
+    current_stage: raw.current_stage || current?.stage || "",
+    current,
     list: asList(raw, "list", "jobs"),
   };
 }
@@ -1010,10 +1025,14 @@ async function viewDashboard(view, ctx) {
 
     /* jobs */
     const jobs = normalizeJobs(status);
+    const currentJobText = jobs.current_task
+      ? oneLine(`${jobs.current_task}${jobs.current_backend ? ` [${String(jobs.current_backend).toUpperCase()}]` : ""}`, 46)
+      : "brak";
     cards.jobs.body.replaceChildren(
       h("div", { class: "row" },
         h("div", { class: "metric blue" }, String(jobs.running), h("small", { text: "w running" })),
         h("div", { class: "metric warn" }, String(jobs.queued), h("small", { text: "w kolejce" }))),
+      statLine("Aktualne zadanie", currentJobText),
       statLine("Zakończone", String(jobs.done)),
       statLine("Błędy / anulowane", String(jobs.failed)),
       jobs.list.length ? statLine("Ostatni", oneLine(jobs.list[0].kind || jobs.list[0].id || "—", 34)) : h("p", { class: "muted small", text: "Kolejka jest pusta." }));
@@ -1691,8 +1710,8 @@ async function viewAgents(view, ctx) {
     if (!task) { showNotice(resultBox, "Opisz zadanie przed uruchomieniem.", "info"); return; }
     const team = Array.from(teamBox.querySelectorAll("input:checked")).map((i) => i.value);
     const body = { task };
-    if (team.length) body.team = team;
-    else if (runAgent.value) body.agent = runAgent.value;
+    const chosenAgents = team.length ? team : (runAgent.value ? [runAgent.value] : []);
+    if (chosenAgents.length) body.agents = chosenAgents;
     if (runModel.value.trim()) body.model = runModel.value.trim();
     runBtn.disabled = true; resultBox.replaceChildren();
     try {
@@ -1798,7 +1817,7 @@ async function viewTasks(view, ctx) {
     if (f === "zakończone" && !["done", "completed", "success", "finished"].includes(status)) return false;
     if (f === "błędy" && !["failed", "error", "cancelled", "canceled"].includes(status)) return false;
     const q = search.value.trim().toLowerCase();
-    if (q && ![job.kind, job.agent, job.id, job.stage].some((v) => String(v || "").toLowerCase().includes(q))) return false;
+    if (q && ![job.kind, job.agent, job.id, job.stage, job.input?.task, job.input?.model].some((v) => String(v || "").toLowerCase().includes(q))) return false;
     return true;
   });
   const render = () => {
@@ -1817,7 +1836,7 @@ async function viewTasks(view, ctx) {
       listBox.replaceChildren(emptyState(jobs.length ? "Brak wyników filtra" : "Kolejka jest pusta", jobs.length ? "Zmień filtr lub wyszukiwanie." : "Uruchom zadanie agenta w Agents lub rozmowę w Chat. Joby pojawią się tutaj automatycznie."));
       return;
     }
-    listBox.replaceChildren(table(["Status", "Kind", "Agent", "Postęp", "Stage", { label: "Utworzono", num: true }, "Akcje"], rows.map((job) => {
+    listBox.replaceChildren(table(["Status", "Zadanie", "Agent", "Postęp", "Stage", { label: "Utworzono", num: true }, "Akcje"], rows.map((job) => {
       const pct = jobProgress(job);
       const details = h("button", { class: "btn btn-sm", type: "button", text: "Szczegóły" });
       const cancel = h("button", { class: "btn btn-sm btn-danger", type: "button", text: "Anuluj", disabled: ["done", "completed", "failed", "cancelled", "canceled"].includes(statusOf(job)) });
@@ -1835,9 +1854,10 @@ async function viewTasks(view, ctx) {
           await reload();
         } catch (err) { toast(errorMessage(err), "error"); }
       });
+      const taskText = job.input?.task || (job.input?.model ? `${job.kind || "job"}: ${job.input.model}` : (job.kind || "—"));
       return [
         statusBadge(job.status || "?"),
-        h("span", { class: "mono tiny", text: job.kind || "—" }),
+        oneLine(taskText, 44),
         job.agent || "—",
         h("div", { class: "progress-row" }, meter(pct, pct > 100 ? "bad" : ""), h("span", { class: "pct", text: `${fmtNum(pct)}%` })),
         oneLine(job.stage || "—", 28),
